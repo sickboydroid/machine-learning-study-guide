@@ -49,7 +49,10 @@ def install_notebook():
             uv = environment_bin(bootstrap) / ("uv.exe" if WINDOWS else "uv")
         python = environment_python(NOTEBOOK_ENV)
         if not python.is_file():
-            subprocess.run([uv, "venv", "--allow-existing", "--python", "3.12", NOTEBOOK_ENV], check=True)
+            interpreter = "3.12"
+            if sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 12):
+                interpreter = sys.executable
+            subprocess.run([uv, "venv", "--allow-existing", "--python", interpreter, NOTEBOOK_ENV], check=True)
         # Keep Windows setup independent of Rust and MSVC Build Tools.
         wheels = ["--only-binary=:all:", "--no-binary=mitdeeplearning,gym,seqeval"] if WINDOWS else []
         subprocess.run(
