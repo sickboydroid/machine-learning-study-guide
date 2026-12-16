@@ -14,14 +14,17 @@ Full setup installs Jupyter and downloads the course library. Allow about **35 G
 
 ### Windows
 
-On Windows 10 or 11, install Git and [Python 3.12 (64-bit x86)](https://www.python.org/downloads/release/python-31210/) with the Python launcher enabled. Open PowerShell and run the following.
+On Windows 10 or 11 (64-bit x86), clone the project with Git. Run the launcher from the project folder in PowerShell.
 
 ```powershell
 git clone https://github.com/sickboydroid/mlp-study.git
 cd mlp-study
-py -3.12 setup_study_guide.py
-py -3.12 ml_learning_path.py
+.\start-mlp.cmd
 ```
+
+The launcher uses an installed Python 3.12 or downloads a portable copy into the project folder. It sets up Jupyter and opens MLP with the course files already on your computer. Run the same command to reopen MLP.
+
+For the full offline library, run `.\start-mlp.cmd -DownloadCourses`. Rerun that command to resume an interrupted download.
 
 ### Linux
 
@@ -36,7 +39,7 @@ python3 ml_learning_path.py
 
 After setup, run the last command from the `mlp-study` folder whenever you want to open MLP in your browser. Keep the terminal open while studying. Press **Ctrl+C** to stop MLP.
 
-To browse before downloading the courses, skip the setup command. For an existing library or a smaller download, see the [download guide](docs/downloads.md).
+To browse without running setup, open `ml_learning_path.py` directly with Python. The [download guide](docs/downloads.md) covers smaller downloads and restoring an existing library.
 
 ## Screenshots
 
