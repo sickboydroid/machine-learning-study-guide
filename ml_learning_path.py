@@ -32,6 +32,7 @@ DL_DIR = "Deep Learning Specialization"
 MIT_DIR = "MIT 6.S191 - Introduction to Deep Learning"
 FAST_DIR = "fast.ai - Practical Deep Learning for Coders"
 DEFAULT_ROOT = HERE
+DEFAULT_THEME = "eclipse"
 THEMES = {"system", "light", "dark", "sepia", "aubergine", "eclipse"}
 LEGACY_THEMES = {"orbit": "eclipse", "dawn": "eclipse",
                  "glacier": "light", "blush": "sepia", "midnight": "dark", "glossy": "aubergine"}
@@ -576,13 +577,13 @@ class Library:
                               if key in self.legacy_visit_weeks), None)
         visited = {key.removeprefix("visited/") for key in entries if key.startswith("visited/")}
         visited.update(self.legacy_visit_keys[key] for (key,) in legacy_visits if key in self.legacy_visit_keys)
-        theme = entries.get("theme", "system")
+        theme = entries.get("theme", DEFAULT_THEME)
         theme = LEGACY_THEMES.get(theme, theme)
         return {
             "week": last_week if last_week in self.weeks else None,
             "item": item,
             "scroll": scroll,
-            "theme": theme if theme in THEMES else "system",
+            "theme": theme if theme in THEMES else DEFAULT_THEME,
             "sidebarWidth": int(entries["sidebar"]) if "sidebar" in entries else None,
             "videos": {key: int(value) for key, value in entries.items()
                        if key in self.video_keys and value.isdecimal()},

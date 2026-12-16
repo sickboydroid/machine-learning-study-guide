@@ -51,7 +51,8 @@ const courseBlocks = new Map();
 const programBlocks = new Map();
 const lastWeekByCourse = new Map();
 const studySteps = new Map();
-let theme = 'system';
+const defaultTheme = document.documentElement.dataset.theme || 'eclipse';
+let theme = defaultTheme;
 let themeSave = Promise.resolve();
 let activeWeek;
 let activeItem;
@@ -128,8 +129,9 @@ function showSearch(open, focus = true) {
 }
 
 function applyTheme(preference = theme) {
-  const choice = themeChoices.find(button => button.dataset.themeChoice === preference) || themeChoices[0];
-  theme = choice?.dataset.themeChoice || preference || 'system';
+  const choice = themeChoices.find(button => button.dataset.themeChoice === preference) ||
+    themeChoices.find(button => button.dataset.themeChoice === defaultTheme);
+  theme = choice?.dataset.themeChoice || preference || defaultTheme;
   if (choice) byId('theme-label').textContent = choice.textContent;
   if (oldThemePicker) oldThemePicker.value = theme;
   for (const button of themeChoices) button.setAttribute('aria-pressed', String(button === choice));
@@ -1544,8 +1546,9 @@ oldThemePicker?.addEventListener('change', () => changeTheme(oldThemePicker.valu
 themeControl?.addEventListener('toggle', () => {
   if (themeControl.open) showSearch(false, false);
 });
-systemDark.addEventListener('change', () => applyTheme());
-applyTheme();
+systemDark.addEventListener('change', () => {
+  if (theme === 'system') applyTheme();
+});
 byId('toggle').addEventListener('click', () => {
   byId('toggle').setAttribute('aria-expanded', nav.classList.toggle('expanded'));
 });

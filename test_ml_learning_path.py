@@ -80,7 +80,7 @@ class CatalogTests(unittest.TestCase):
         video_key = next(link["resumeKey"] for link in item["links"] if link["action"] == "play")
         with TemporaryDirectory() as state, patch.dict(os.environ, XDG_STATE_HOME=state):
             self.assertEqual(self.library.resume_state(),
-                             {"week": None, "item": None, "scroll": None, "theme": "system", "sidebarWidth": None, "videos": {},
+                             {"week": None, "item": None, "scroll": None, "theme": guide.DEFAULT_THEME, "sidebarWidth": None, "videos": {},
                               "visited": []})
             previous_id = next(iter(self.library.legacy_visit_keys))
             with guide.legacy.progress_store() as db:
@@ -98,7 +98,7 @@ class CatalogTests(unittest.TestCase):
             self.library.remember("visited/" + video_key, "1")
             restarted = guide.Library(CATALOG_ROOT)
             self.assertEqual(restarted.resume_state(),
-                             {"week": week, "item": step, "scroll": 419, "theme": "system", "sidebarWidth": None, "videos": {video_key: 37},
+                             {"week": week, "item": step, "scroll": 419, "theme": guide.DEFAULT_THEME, "sidebarWidth": None, "videos": {video_key: 37},
                               "visited": [video_key]})
             restarted.remember(video_key, "0")
             self.assertEqual(restarted.resume_state()["videos"][video_key], 0)
@@ -283,7 +283,7 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(self.request("position/dl-1/w2/other/412", "POST", root)[0], 404)
         self.assertEqual(self.request("position/dl-1/w2/known/412", "POST", root)[0], 200)
         self.assertEqual(json.loads(self.request("library")[2])["resume"],
-                         {"week": "dl-1/w2", "item": "known", "scroll": 412, "theme": "system", "sidebarWidth": None, "videos": {key: 32},
+                         {"week": "dl-1/w2", "item": "known", "scroll": 412, "theme": guide.DEFAULT_THEME, "sidebarWidth": None, "videos": {key: 32},
                           "visited": [key]})
 
     def test_offline_coverage_reports_missing_materials(self):
@@ -524,7 +524,8 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(self.request("sidebar/352", "POST", headers)[0], 200)
         self.assertEqual(json.loads(self.request("library")[2])["resume"]["sidebarWidth"], 352)
 
-    def test_theme_saves_and_is_visible_on_later_requests(self):
+    def test_theme_defaults_to_eclipse_and_saves_explicit_choices(self):
+        self.assertEqual(json.loads(self.request("library")[2])["resume"]["theme"], "eclipse")
         self.assertEqual(self.request("theme/dark", "POST")[0], 403)
         origin = {"Origin": self.origin}
         for theme in ("system", "light", "dark", "sepia", "eclipse", "aubergine"):
