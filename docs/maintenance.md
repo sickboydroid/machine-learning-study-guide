@@ -14,8 +14,9 @@
 | `assets/guide.js` | Navigation, filters, progress view, player, and study position |
 | `assets/completion-chart.js` | Date ranges, monthly aggregation, and the completion chart |
 | `assets/sky.js` | Eclipse event timeline, Canvas fallback, and synthesized sound |
+| `assets/marine.js` | Procedural sea creatures, skin materials and swimming animation |
 | `assets/fleet.js` | On-demand Three.js flyby models and moving parts |
-| `assets/drifters.js` | Perspective pass for orbital rubble, wreckage and the void jellyfish |
+| `assets/drifters.js` | Perspective rendering and disk lighting for visitors and orbital rubble |
 | `assets/eclipse.js` | Three.js scene, lensing shader and particle system |
 | `assets/guide.css` | Layout, typography, course meters, and responsive styles |
 | `download_courses.py` | Pinned public downloads, resumable cache, validated archive import, and offline coverage |
@@ -35,7 +36,7 @@ The browser gets the catalog and stored flags from `GET library`. On launch, an 
 
 `GET coverage` reports the lecture and notebook counts shown by the installer’s verification command.
 
-`GET activity` returns dated completion counts and a streak derived from those dates. `POST theme/<mode>` stores the theme in the guide’s SQLite database. Save and open actions require the server’s local origin and startup token.
+`GET activity` returns dated completion counts and a streak derived from those dates. Reads and writes share the local 03:00 cutoff in `guide_support.STUDY_DAY_SQL`. `POST theme/<mode>` stores the theme in the guide’s SQLite database. Save and open actions require the server’s local origin and startup token.
 
 `POST open/<id>` routes registered notebooks to the guide's Jupyter Notebook process. The process starts on the first open, reuses its token-protected loopback address, and exits with the guide. The setup command installs the environment alongside the checkout.
 

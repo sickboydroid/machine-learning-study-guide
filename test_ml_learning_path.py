@@ -81,6 +81,7 @@ class CatalogTests(unittest.TestCase):
         with TemporaryDirectory() as state, patch.dict(os.environ, XDG_STATE_HOME=state):
             self.assertEqual(self.library.resume_state(),
                              {"week": None, "item": None, "scroll": None, "theme": "system", "sidebarWidth": None, "videos": {},
+                              "themeSettings": guide.THEME_SETTINGS_DEFAULTS,
                               "visited": []})
             previous_id = next(iter(self.library.legacy_visit_keys))
             with guide.legacy.progress_store() as db:
@@ -99,6 +100,7 @@ class CatalogTests(unittest.TestCase):
             restarted = guide.Library(CATALOG_ROOT)
             self.assertEqual(restarted.resume_state(),
                              {"week": week, "item": step, "scroll": 419, "theme": "system", "sidebarWidth": None, "videos": {video_key: 37},
+                              "themeSettings": guide.THEME_SETTINGS_DEFAULTS,
                               "visited": [video_key]})
             restarted.remember(video_key, "0")
             self.assertEqual(restarted.resume_state()["videos"][video_key], 0)
@@ -284,6 +286,7 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(self.request("position/dl-1/w2/known/412", "POST", root)[0], 200)
         self.assertEqual(json.loads(self.request("library")[2])["resume"],
                          {"week": "dl-1/w2", "item": "known", "scroll": 412, "theme": "system", "sidebarWidth": None, "videos": {key: 32},
+                          "themeSettings": guide.THEME_SETTINGS_DEFAULTS,
                           "visited": [key]})
 
     def test_offline_coverage_reports_missing_materials(self):
@@ -390,29 +393,68 @@ class HTTPTests(unittest.TestCase):
                 launch.assert_called_with(folder)
             self.assertEqual(launch.call_count, 3)
 
+    def test_study_day_cutoff_and_existing_database(self):
+        with guide.legacy.progress_store() as db:
+            db.execute("DROP TRIGGER record_completion_day")
+            db.execute("""CREATE TRIGGER record_completion_day AFTER INSERT ON completed BEGIN
+                INSERT INTO completion_days VALUES (NEW.course_root, NEW.item_id, date('now', 'localtime'));
+            END""")
+            db.execute("INSERT INTO completion_days VALUES ('course', 'saved', '2025-12-30')")
+            db.execute("INSERT INTO completed VALUES ('course', 'tonight')")
+        with patch.object(guide.legacy, "STUDY_DAY_SQL", "date('now', 'localtime', '-1 day')"):
+            with guide.legacy.progress_store() as db:
+                self.assertEqual(db.execute("SELECT study_day FROM completion_days WHERE item_id='tonight'").fetchone(),
+                                 ((date.today() - timedelta(days=1)).isoformat(),))
+        with guide.legacy.progress_store() as db:
+            self.assertEqual(db.execute("SELECT study_day FROM completion_days WHERE item_id='saved'").fetchone(),
+                             ("2025-12-30",))
+            # Substitute wall times for SQLite's local clock in the installed trigger.
+            sql = db.execute("SELECT sql FROM sqlite_master WHERE name='record_completion_day'").fetchone()[0]
+            for time, expected in [("00:00:00", "2025-12-31"), ("02:59:59", "2025-12-31"),
+                                   ("03:00:00", "2026-01-01"), ("23:59:59", "2026-01-01")]:
+                db.execute("DROP TRIGGER record_completion_day")
+                db.execute(sql.replace("'now', 'localtime'", f"'2026-01-01 {time}'"))
+                db.execute("INSERT INTO completed VALUES ('course', ?)", (time,))
+                self.assertEqual(db.execute("SELECT study_day FROM completion_days WHERE item_id=?",
+                                            (time,)).fetchone(), (expected,))
+
     def test_completion_history_is_scoped_to_tracked_items_and_updates_after_undo(self):
         origin = {"Origin": self.origin}
-        today = date.today()
+        with guide.legacy.progress_store() as db:
+            today = date.fromisoformat(db.execute(f"SELECT {guide.legacy.STUDY_DAY_SQL}").fetchone()[0])
         yesterday = (today - timedelta(days=1)).isoformat()
+        earlier = (today - timedelta(days=8)).isoformat()
+        older_end = (today - timedelta(days=44)).isoformat()
         older = (today - timedelta(days=45)).isoformat()
         course = str(self.root)
-        self.library.keys.update({"yesterday": (course, "yesterday"), "older": (course, "older")})
-        for item in ("known", "known", "yesterday", "older"):
+        dated = {"yesterday": yesterday, "earlier": earlier, "older_end": older_end, "older": older}
+        self.library.keys.update({item: (course, item) for item in dated})
+        for item in ("known", "known", *dated):
             self.assertEqual(self.request(f"progress/{item}/complete", "POST", origin)[0], 200)
         with guide.legacy.progress_store() as db:
             db.execute("INSERT INTO completed VALUES (?, 'unindexed')", (course,))
             db.executemany("UPDATE completion_days SET study_day = ? WHERE course_root = ? AND item_id = ?",
-                           [(yesterday, course, "yesterday"), (older, course, "older")])
+                           [(day, course, item) for item, day in dated.items()])
         stats = json.loads(self.request("activity")[2])
-        self.assertEqual(set(stats), {"days", "history", "currentStreak", "completedToday"})
-        self.assertEqual(stats["history"], [{"day": older, "completed": 1}])
+        self.assertEqual(stats["history"], [{"day": older, "completed": 1}, {"day": older_end, "completed": 1}])
         self.assertEqual(len(stats["days"]), 30)
         self.assertEqual([entry["completed"] for entry in stats["days"][-2:]], [1, 1])
         self.assertEqual(stats["currentStreak"], 2)
+        self.assertEqual(stats["currentStreakDetails"],
+                         {"start": yesterday, "end": today.isoformat(), "days": 2, "completed": 2})
+        past = [{"start": earlier, "end": earlier, "days": 1, "completed": 1},
+                {"start": older, "end": older_end, "days": 2, "completed": 2}]
+        self.assertEqual(stats["pastStreaks"], past)
         self.assertEqual(self.request("progress/known/incomplete", "POST", origin)[0], 200)
         stats = json.loads(self.request("activity")[2])
-        self.assertEqual(stats["days"][-1]["completed"], 0)
+        self.assertEqual(stats["completedToday"], 0)
         self.assertEqual(stats["currentStreak"], 1)
+        self.assertEqual(stats["currentStreakDetails"],
+                         {"start": yesterday, "end": yesterday, "days": 1, "completed": 1})
+        later = guide.completion_history(self.library, today + timedelta(days=1))
+        self.assertEqual(later["currentStreak"], 0)
+        self.assertIsNone(later["currentStreakDetails"])
+        self.assertEqual(later["pastStreaks"], [stats["currentStreakDetails"], *past])
         self.assertEqual(self.request("activity", "POST", origin, b"{}")[0], 404)
 
     def test_markdown_preview_and_relative_assets_stay_inside_course(self):
@@ -533,6 +575,18 @@ class HTTPTests(unittest.TestCase):
                 self.assertEqual(json.loads(self.request("library")[2])["resume"]["theme"], theme)
         self.assertEqual(self.request("theme/unknown", "POST", origin)[0], 404)
         self.assertEqual(json.loads(self.request("library")[2])["resume"]["theme"], "aubergine")
+
+    def test_live_theme_settings_persist_independently_of_theme(self):
+        self.assertEqual(self.request("theme-setting/ambient/1", "POST")[0], 403)
+        origin = {"Origin": self.origin}
+        for setting in ("motion/0", "ambient/1", "volume/64", "chimes/0"):
+            self.assertEqual(self.request(f"theme-setting/{setting}", "POST", origin)[0], 200)
+        for invalid in ("motion/2", "volume/101", "unknown/1"):
+            self.assertEqual(self.request(f"theme-setting/{invalid}", "POST", origin)[0], 404)
+        expected = {"motion": False, "ambient": True, "volume": 64, "chimes": False}
+        for theme in ("eclipse", "dark", "eclipse"):
+            self.assertEqual(self.request(f"theme/{theme}", "POST", origin)[0], 200)
+            self.assertEqual(json.loads(self.request("library")[2])["resume"]["themeSettings"], expected)
 
     def test_legacy_theme_preferences_map_to_their_replacements(self):
         origin = {"Origin": self.origin}

@@ -151,6 +151,6 @@ function createMarkdownViewer(dialog, request) {
   return (file, name) => {
     navigation = [];
     if (!dialog.open) dialog.showModal();
-    load({file, name});
+    return load({file, name});
   };
 }

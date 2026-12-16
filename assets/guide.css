@@ -408,6 +408,21 @@ select { font: inherit; }
 .progress-summary-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .75rem; }
 .progress-summary-label strong { color: var(--deep); font-size: 1.8rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .progress-summary .course-completion { width: 100%; height: .55rem; }
+.streak-overview { border-top: 1px solid var(--line); margin: 0 1rem; font-size: .85rem; }
+.streak-overview summary { cursor: pointer; color: var(--accent); font-weight: 620; }
+:is(.streak-overview, .streak-overview details):not([open]) > :not(summary) { display: none; }
+.streak-overview > summary { display: flex; align-items: center; gap: .55rem; padding: .7rem 0; }
+.streak-overview > summary::-webkit-details-marker { display: none; }
+.streak-overview > summary::before {
+  content: ''; width: .42rem; height: .42rem; margin-inline-end: .18rem;
+  border: solid currentColor; border-width: 0 2px 2px 0; rotate: -45deg;
+}
+.streak-overview[open] > summary::before { rotate: 45deg; }
+.streak-overview > summary strong { margin-inline-start: auto; color: var(--ink); }
+.streak-detail { display: grid; gap: .15rem; padding: .2rem 0 .55rem 1rem; color: var(--muted); }
+.past-streaks { margin-inline-start: 1rem; padding-bottom: .65rem; }
+.streak-list { margin: .35rem 0 0 .35rem; padding-inline-start: .6rem; border-inline-start: 1px solid var(--line); }
+.streak-list summary { padding: .22rem 0; }
 .chart-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
 .chart-body select { border: 1px solid var(--control-border); border-radius: 7px; color: var(--ink); padding: .25rem .45rem; background: var(--paper); }
 .completion-total { display: flex; align-items: baseline; gap: .35rem; color: var(--muted); font-size: .85rem; }
@@ -1012,6 +1027,11 @@ input, textarea, [contenteditable], .asset-path, .markdown-body { user-select: t
   background: #0a0d18c9; border-color: #ffffff45; text-shadow: none;
 }
 [data-theme=eclipse] .week-tools :is(button,a):hover { border-color: var(--accent); }
+button:disabled[aria-busy=true],
+#content :is(button:disabled, a[aria-disabled=true])[aria-busy=true] {
+  cursor: wait; color: var(--muted); background: var(--soft); border-color: var(--line);
+  box-shadow: none; text-shadow: none;
+}
 [data-theme=eclipse] .week-progress { background: #090d18bd; border-radius: 12px; padding: .8rem; }
 [data-theme=eclipse] #content .topic { background: #090e1bc7; }
 [data-theme=eclipse] #content .topic h3 { color: var(--ink); }

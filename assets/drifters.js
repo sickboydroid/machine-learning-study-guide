@@ -1,17 +1,19 @@
-// Foreground objects use a separate perspective pass, in camera space.
+// Visitors can render into the sky or cross the camera in a separate pass.
 import * as THREE from './three/three.module.min.js';
 
+import {buildCreature} from './marine.js';
 import {buildFlyby} from './fleet.js';
 
 const tau = 2*Math.PI;
 
 // The bell and arms share a pulse. Contraction travels down the arms with a lag.
-function leviathan(clock) {
+function leviathan(clock,keyLight) {
   const group = new THREE.Group();
   const bellMaterial = new THREE.ShaderMaterial({
-    uniforms:{clock}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    uniforms:{clock,keyLight}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:`
       uniform float clock;
+      uniform vec3 keyLight;
       varying vec2 st;
       varying vec3 point;
       void main(){
@@ -29,6 +31,7 @@ function leviathan(clock) {
       }`,
     fragmentShader:`
       uniform float clock;
+      uniform vec3 keyLight;
       varying vec2 st;
       varying vec3 point;
       void main(){
@@ -42,15 +45,17 @@ function leviathan(clock) {
         float flecks=pow(.5+.5*sin(178.*v+sin(a*25.)*5.),10.)*veins;
         float sheen=rib*(.18+.74*pulse)+veins*.16+flecks*.8;
         vec3 color=mix(vec3(.018,.012,.058),vec3(.09,.15,.31),v);
-        color+=vec3(.32,.08,.51)*(1.-v+sheen);
-        color+=vec3(.21,.92,1.)*(edge+.62*lip+sheen*v);
+        color+=vec3(.18,.09,.16)*(1.-v+sheen);
+        color+=vec3(.42,.64,.72)*(edge+.62*lip+sheen*v);
         // A dozen deep, slow bioluminescent organs under the membrane.
         vec2 sac=vec2(sin(6.*a+.185*v)*.23,(v-.74)*1.8);
         float organ=length(sac)*11.;
         float beat=.62+.35*sin(clock*1.48+a*2.);
         color*=1.-.84*exp(-organ*organ);
-        color+=vec3(.13,.92,.94)*beat*exp(-abs(organ-.76)*12.);
-        color+=vec3(.12,.87,1.)*beat*exp(-organ*organ*29.);
+        color+=vec3(.59,.75,.74)*beat*exp(-abs(organ-.76)*12.);
+        color+=vec3(.92,.73,.5)*beat*exp(-organ*organ*29.);
+        float light=max(0.,dot(normal,normalize(keyLight)));
+        color+=vec3(1.,.49,.21)*light*(.33+edge+.45*rib);
         gl_FragColor=vec4(color,.78+.21*edge+.12*lip);
       }`
   });
@@ -71,7 +76,7 @@ function leviathan(clock) {
   arms.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   arms.setIndex(indices);
   const silk = new THREE.ShaderMaterial({
-    uniforms:{clock},transparent:true,side:THREE.DoubleSide,depthWrite:false,
+    uniforms:{clock,keyLight},transparent:true,side:THREE.DoubleSide,depthWrite:false,
     vertexShader:`
       uniform float clock;
       varying vec4 info;
@@ -101,9 +106,9 @@ function leviathan(clock) {
       void main(){
         float v=info.x, edge=abs(info.y), seed=info.w;
         float wave=pow(.5+.5*cos(v*17.-clock*1.48+seed*4.),6.);
-        vec3 c=mix(vec3(.34,.12,.55),vec3(.19,.92,1.),seed);
+        vec3 c=mix(vec3(.49,.25,.2),vec3(.41,.69,.82),seed);
         c*=.45+.72*wave;
-        c+=info.z*vec3(.39,.27,.55)*pow(edge,3.);
+        c+=info.z*vec3(.53,.38,.29)*pow(edge,3.);
         gl_FragColor=vec4(c,(.66-.26*info.z+.22*wave)*(1.-smoothstep(.62,1.,v)));
       }`
   });
@@ -179,16 +184,16 @@ function wreckage() {
 export function createForeground() {
   const camera=new THREE.PerspectiveCamera(50,1,.05,60);
   const world=new THREE.Scene();
-  const clock={value:0};
-  const alien=leviathan(clock), wreck=wreckage();
+  const clock={value:0}, keyLight={value:new THREE.Vector3()};
+  const alien=leviathan(clock,keyLight), wreck=wreckage();
   const visitors = new Map([['leviathan',alien],['wreck',wreck]]);
   let current;
   alien.visible = wreck.visible = false;
-  const sun=new THREE.DirectionalLight(0xff9b59,4.8);
-  sun.position.set(3,2,-2);
-  const fill=new THREE.DirectionalLight(0x9cbcff,1.25);
-  fill.position.set(-2,3,2);
-  world.add(alien,wreck,sun,fill,new THREE.AmbientLight(0x8686ad,.28));
+  const sun=new THREE.DirectionalLight(0xffb371);
+  const rim=new THREE.DirectionalLight(0xff8751);
+  const sky=new THREE.DirectionalLight(0xb1c9ff);
+  sky.position.set(-.3,1,.62);
+  world.add(alien,wreck,sun,rim,sky,new THREE.HemisphereLight(0xa6b6dd,0x775450,.47));
 
   // Instancing keeps the continuously drifting rubble to one draw call.
   const rock=new THREE.DodecahedronGeometry(1,0);
@@ -196,10 +201,16 @@ export function createForeground() {
   const field=new THREE.InstancedMesh(rock,material,110);
   const obj=new THREE.Object3D();
   field.frustumCulled=false;
-  world.add(field);
+  const rocks=new THREE.Scene();
+  const glint=new THREE.DirectionalLight(0xffb074,2.4);
+  rocks.add(field,glint,new THREE.AmbientLight(0xb6c3ff,.53));
   const seeds=Array.from({length:field.count},()=>Array.from({length:5},()=>Math.random()));
   return {
-    draw(renderer,t,aspect,x,y,event) {
+    drawVisitor(renderer) { renderer.render(world,camera); },
+    drawRocks(renderer) { renderer.render(rocks,camera); },
+    update(t,w,h,cx,cy,r,x,y,event) {
+      const aspect=w/h;
+      glint.position.set((cx-w*.5)/r,(h*.5-cy)/r,-1.6);
       camera.aspect=aspect;
       camera.updateProjectionMatrix();
       clock.value=t;
@@ -207,7 +218,7 @@ export function createForeground() {
       seeds.forEach(([a,b,c,d,e],i)=>{
         const z=2+9*d;
         const span=z*half;
-        const size=.008+.059*Math.pow(c,5);
+        const size=.006+.042*Math.pow(c,5);
         obj.position.set(((a+t*.032/z)%1-.5)*2.4*span*aspect+x*.12,
           (b-.5)*2.2*span+.11*Math.sin(t*.18+d*12)+y*.09,-z);
         obj.rotation.set(t*.13+a*9,b*7-t*.15,e*7);
@@ -221,39 +232,49 @@ export function createForeground() {
         if (current) visitors.get(current).visible=false;
         current=key;
         if (key && !visitors.has(key)) {
-          const model=buildFlyby(key);
+          const model=event.song && key!=='swarm' ? buildCreature(key) : buildFlyby(key);
           visitors.set(key,model);
           world.add(model);
         }
         if (key) visitors.get(key).visible=true;
       }
-      if (key) {
-        const {phase:u,direction:sign,height,roll,spin,depth,age}=event;
-        const close=Math.sin(Math.PI*u), pass=u*2-1;
-        const z=(alien.visible ? 7.5-5.25*close : 6-4.14*close)*depth;
-        const visitor=visitors.get(key);
-        const travel=pass*(z*half*aspect+(alien.visible ? 3+3*pass*pass : 1.7));
-        visitor.position.set(sign*travel+.12*x,height*z*half+.1*y,-z);
+      if (!key) return;
+      const {phase:u,direction:sign,height,roll,spin,depth,age,behind,track}=event;
+      const {px,py,size}=track;
+      const visitor=visitors.get(key);
+      const z=behind ? 12 : (6-3.6*Math.sin(Math.PI*u))*depth;
+      const units=z*2*half/h;
+      visitor.position.set((px-w*.5)*units,(h*.5-py)*units,-z);
+      visitor.scale.setScalar(size*units);
+
+      // Two sides of the tilted disk illuminate different parts of the model.
+      // At conjunction a close swimmer is backlit, a distant one faces the light.
+      const dx=(cx-px)/r, dy=(py-cy)/r, dz=behind ? 1.5 : -1.05;
+      const warmth=1/(1+.14*(dx*dx+dy*dy));
+      sun.position.set(dx-1.36,dy-.36,dz);
+      rim.position.set(dx+1.67,dy+.5,dz*.66);
+      sun.intensity=1.8+5.6*warmth;
+      rim.intensity=.75+3.45*warmth;
+      sky.intensity=1.45-.76*warmth;
+      keyLight.value.copy(sun.position).normalize();
+      if (event.song) {
+        visitor.scale.x*=sign;
         if (alien.visible) {
-          alien.scale.x=sign;
           alien.rotation.set(-.28+.12*Math.sin(.42*t),.22*Math.sin(.36*t),-sign*(.75+.09*roll));
-        } else if (key==='swarm') {
-          visitor.scale.set(sign*.85,.85,.85);
-          visitor.rotation.set(.56+.14*Math.sin(age),.22*spin,height*.52);
         } else {
-          const size=key==='wreck' ? .47+.21*close : .46+.15*close;
-          visitor.rotation.set(.42+pass*2.7*spin,.45+pass*3.9*spin+.18*roll,roll+pass*2.4*spin);
-          visitor.scale.setScalar(size);
+          const bank=key==='manta' ? .93 : key==='swarm' ? .51 : .26;
+          visitor.rotation.set(bank+.21*Math.sin(age*.47+roll),.18*Math.cos(age*.33),
+            sign*(.18*height+.1*Math.cos(age*.36)+roll*.048));
         }
+        visitor.userData.animate?.(age*(.76+.29*Math.abs(spin))+roll);
+      } else {
+        const pass=u*2-1;
+        visitor.rotation.set(.42+pass*2.7*spin,.45+pass*3.9*spin+.18*roll,roll+pass*2.4*spin);
         visitor.userData.animate?.(age*spin+roll);
       }
-      renderer.autoClear=false;
-      renderer.clearDepth();
-      renderer.render(world,camera);
-      renderer.autoClear=true;
     },
     dispose() {
-      const resources=new Set([field]);
+      const resources=new Set([field,rock,material]);
       world.traverse(node=>{
         if (node.geometry) resources.add(node.geometry);
         if (node.material) resources.add(node.material);

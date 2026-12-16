@@ -51,6 +51,10 @@ index_study_items()
 FILE_VISIT_IDS = [hashlib.sha256(path.encode()).hexdigest()[:24] for path in COURSE["paths"]]
 
 
+# Subtract from local wall time so the cutoff stays at 03:00 even across DST.
+STUDY_DAY_SQL = "date('now', 'localtime', '-3 hours')"
+
+
 @contextmanager
 def progress_store():
     directory = state_home() / "ml-course-map"
@@ -88,9 +92,22 @@ def progress_store():
             course_root TEXT PRIMARY KEY,
             days_per_week INTEGER NOT NULL CHECK (days_per_week BETWEEN 1 AND 7)
         )""")
-        # Keep dates in sync even if an older guide process is still open.
-        db.execute("""CREATE TRIGGER IF NOT EXISTS record_completion_day AFTER INSERT ON completed BEGIN
-            INSERT INTO completion_days VALUES (NEW.course_root, NEW.item_id, date('now', 'localtime'))
+        # Keep the trigger name so older guides also use the new cutoff.
+        # Before 03:00 only today's entries are known to be post-midnight.
+        # Older dates have no completion timestamp and must stay as recorded.
+        trigger = db.execute("SELECT sql FROM sqlite_master WHERE type='trigger' "
+                             "AND name='record_completion_day'").fetchone()
+        if trigger and STUDY_DAY_SQL not in trigger[0]:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DROP TRIGGER IF EXISTS record_completion_day")
+            calendar_day, study_day = db.execute(
+                f"SELECT date('now', 'localtime'), {STUDY_DAY_SQL}").fetchone()
+            if calendar_day != study_day:
+                for table in ("completion_days", "completion_undos"):
+                    db.execute(f"UPDATE {table} SET study_day = ? WHERE study_day = ?",
+                               (study_day, calendar_day))
+        db.execute(f"""CREATE TRIGGER IF NOT EXISTS record_completion_day AFTER INSERT ON completed BEGIN
+            INSERT INTO completion_days VALUES (NEW.course_root, NEW.item_id, {STUDY_DAY_SQL})
             ON CONFLICT (course_root, item_id) DO UPDATE SET study_day = excluded.study_day;
         END""")
         db.execute("""CREATE TRIGGER IF NOT EXISTS clear_completion_day AFTER DELETE ON completed BEGIN

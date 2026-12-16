@@ -9,7 +9,9 @@ uniform vec2 resolution;
 uniform vec3 hole;
 uniform vec2 pan;
 uniform vec4 body;   // position, radius, opacity
-uniform vec4 effect; // tidal stretch, ripple age, burst strength, binary flag
+uniform vec3 effect; // tidal stretch, ripple age, burst strength
+uniform bool distant;
+uniform sampler2D visitor;
 uniform vec4 tint;   // emitted light and direction of orbit
 uniform sampler2D grain;
 uniform sampler2D stars;
@@ -36,22 +38,24 @@ vec3 space(vec2 uv) {
   return sky + field*(.76+.27*sin(5.*t+78.*n));
 }
 // Map a differentially rotating, finely striated disk into its direct and lensed images.
-vec3 plasma(float d, float angle, float side) {
-  float radial = max(d,1.45);
-  float phase = angle*3. + 3.3*radial - t*3.6/pow(radial,1.3);
+vec3 plasma(float d, float angle, float side, float footprint) {
+  // Bound radial shear over long sessions. Unbounded t / r^1.3 winds the
+  // texture into subpixel stripes after only a few minutes.
+  float phase = 3.*angle + 2.4*d - .88*t + 1.1*sin(.34*t-d*1.7);
   vec2 swirl = vec2(cos(phase),sin(phase));
-  float bands = noise(vec2(d*24.,.04*t));
-  float turbulence = clouds(swirl*1.7 + vec2(d*1.2,d*10.+bands*.3));
-  float threads = noise(vec2(d*105.+2.*turbulence, swirl.x + t*.13));
-  float density = (.24 + 1.6*bands*bands + .8*threads)*turbulence*turbulence*3.9;
+  float bands = mix(.5,noise(vec2(d*8.,.045*t)),1.-smoothstep(.08,.22,footprint));
+  float eddy = clouds(swirl*1.35 + vec2(d*.84,d*3.3+bands*.38));
+  float fine = 1.-smoothstep(.012,.072,footprint);
+  float threads = mix(.5,noise(vec2(d*31.+1.8*eddy,swirl.x+t*.13)),fine);
+  float density = (.34 + 1.33*bands*bands + .79*threads)*eddy*eddy*3.9;
   float falloff = smoothstep(1.53,1.95,d)*exp(-.56*max(0.,d-2.));
-  // Rotating fissures and a hotter inner rim ride the Keplerian flow.
-  float shear = phase*2. + 11.*d + 2.5*turbulence;
-  float fissure = pow(.5+.5*cos(shear),9.);
-  float embers = pow(.5+.5*cos(phase*7.+threads*2.8+d*12.),5.);
-  float heat = density*falloff*(1.08-.39*side)*(.57+.83*bands+.52*embers);
-  heat *= 1.-.75*fissure;
-  heat += exp(-abs(d-1.65)*30.)*(1.1+sin(phase*5.));
+  float shear = phase*2. + 6.*d + 2.5*eddy;
+  float fissure = pow(.5+.5*cos(shear),6.);
+  float embers = pow(.5+.5*cos(phase*4.+threads*1.5+d*7.),4.);
+  float heat = density*falloff*(1.08-.39*side)*(.62+.76*bands+.38*embers);
+  heat *= 1.-.48*mix(.22,fissure,1.-smoothstep(.12,.3,footprint));
+  float spread = .048+.36*footprint;
+  heat += exp(-abs(d-1.67)/spread)*(.92+.52*sin(phase*4.))*.048/spread;
   return vec3(1.45,.39,.092)*heat + vec3(.23,.46,.41)*heat*heat*.35;
 }
 // A star loses its outer layers first. Unwrap the orbital angle into a curved
@@ -89,24 +93,6 @@ vec3 disruption(vec2 p) {
   return light;
 }
 
-vec3 companion(vec3 col, vec2 relative) {
-  vec2 q = relative/body.z;
-  float r = length(q);
-  if (r>7.) return col;
-  float w = abs(r-1.);
-  vec2 axis = mat2(.94,.342,-.342,.94)*q;
-  float slope = axis.y>0. ? .16 : .075;
-  float bent = max(0.,r-1./max(.01,r))*abs(axis.y)/max(.01,r);
-  float image = length(vec2(axis.x,bent/slope));
-  vec3 glow = vec3(0.);
-  if (r>1. && image<10.) glow += plasma(image,atan(bent,axis.x),-axis.x/r).bgr;
-  float plane = length(vec2(axis.x,axis.y/.16));
-  if (axis.y<0. && plane<10.) glow += plasma(plane,atan(axis.y,axis.x),0.).bgr;
-  vec3 rim = tint.rgb*(.33*exp(-w*3.)+3.*exp(-w*65.));
-  return col*mix(1.,smoothstep(.95,1.,r),body.w) +
-         (rim+glow)*body.w*(1.-smoothstep(4.,7.,r));
-}
-
 vec3 eruption(vec2 p, float r) {
   // Light from disturbed plasma and a short jet, with a damped outward ripple.
   float pulse = exp(-abs(r-1.-effect.y*5.)*12.);
@@ -116,11 +102,6 @@ vec3 eruption(vec2 p, float r) {
   float jet = exp(-abs(spine)/(.022+.085*height)) * smoothstep(.91,1.24,height)
     * (1.-smoothstep(1.,1.01+7.*effect.y,height)) * (.5+gas);
   float halo = exp(-abs(r-1.)*5.);
-  if (effect.w>.5) {
-    // Ringdown: closely spaced ripples recede while the merged shadow settles.
-    float wave = .5+.5*cos(19.*r-87.*effect.y);
-    return tint.rgb*effect.z*(halo+.58*pulse+.29*wave*exp(-abs(r-1.-4.*effect.y)));
-  }
   if (body.z>.3) {
     float ejecta = clouds(p*4./(1.+effect.y)+t*.14);
     return tint.rgb*effect.z*(halo+ejecta*ejecta*1.8*exp(-abs(r-1.-effect.y*3.)));
@@ -130,19 +111,9 @@ vec3 eruption(vec2 p, float r) {
 void main() {
   vec2 pixel = gl_FragCoord.xy;
   vec2 delta = (pixel-hole.xy)/hole.z;
-  vec2 relative = delta-body.xy;
-  if (effect.w>.5 && body.w>0.) {
-    // Deflect rays near the secondary and pull the primary disk out of round.
-    float d2 = max(dot(relative,relative),.24);
-    delta -= body.w*body.z*body.z*(relative/d2 + body.xy/max(.24,dot(body.xy,body.xy)));
-  }
   if (effect.z>0.) {
     float wave = length(delta)-1.-5.*effect.y;
     delta *= 1.+effect.z*.055*cos(wave*16.)*exp(-abs(wave)*3.);
-  }
-  if (effect.w>.5 && effect.z>0.) {
-    float vibration = .078*effect.z*exp(-effect.y*3.)*sin(effect.y*31.);
-    delta *= vec2(1.+vibration,1.-vibration);
   }
   float tilt = -.205 + .032*sin(.14*t) + pan.y*.025;
   vec2 p = mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*delta;
@@ -152,6 +123,15 @@ void main() {
   vec2 uv = (pixel - delta*hole.z/max(r*r,.2))/resolution.y*.71;
   uv += pan*.022 + vec2(t*.0017,0.);
   vec3 col = space(uv);
+  float transmission = 1.;
+  if (distant) {
+    // The far pass is premultiplied. Bend it around the shadow. The
+    // visitor blocks the outer flow but the inner ring stays in front.
+    vec2 source = (pixel - delta*hole.z*.42/max(r*r,.5))/resolution;
+    vec4 swimmer = texture2D(visitor,source);
+    transmission = 1.-.94*swimmer.a*smoothstep(1.,1.5,r);
+    col = col*(1.-swimmer.a) + swimmer.rgb;
+  }
   float horizon = smoothstep(.975,1.,r);
   col *= horizon;
   float inclination = .145 + .021*sin(.32*t);
@@ -163,17 +143,24 @@ void main() {
     col += vec3(2.,.33,.045)*pow(knots,3.)*exp(-tendril*38.);
   }
   // Far side bends over the shadow. A thinner secondary image wraps underneath.
-  float h = max(0.,radius)*abs(dir.y)/(p.y>0. ? inclination : .059);
+  float sideBlend = smoothstep(-.08,.08,p.y);
+  float h = max(0.,radius)*abs(dir.y)/mix(.059,inclination,sideBlend);
   float farD = length(vec2(p.x,h));
+  float farWidth = fwidth(farD);
   if (r>1. && farD<13.) {
-    col += plasma(farD,atan(h,p.x),dir.x)*(p.y>0. ? .96 : .53);
+    col += transmission*plasma(farD,atan(h,p.x),dir.x,farWidth)*mix(.53,.96,sideBlend);
   }
   float edge = abs(r-1.);
   float flare = .84-.37*dir.x + .1*sin(t*.6);
-  col += vec3(1.,.46,.17)*flare*(.24*exp(-edge*6.) + .7*exp(-edge*42.) + 2.4*exp(-edge*190.));
+  float ringWidth = max(.0053,.65*fwidth(r));
+  col += vec3(1.,.46,.17)*flare*(.24*exp(-edge*6.) + .7*exp(-edge*42.) + 2.4*exp(-edge/ringWidth)*.0053/ringWidth);
   float plane = p.y/inclination;
   float nearD = length(vec2(p.x,plane));
-  if (p.y<0. && nearD<13.) col += plasma(nearD,atan(plane,p.x),p.x/max(nearD,.1));
+  float nearWidth = fwidth(nearD);
+  if (p.y<0. && nearD<13.) {
+    float front = smoothstep(0.,.11,-p.y);
+    col += front*plasma(nearD,atan(plane,p.x),p.x/max(nearD,.1),nearWidth);
+  }
   col += vec3(.5,.128,.026)*exp(-abs(p.y)*2.5-.25*abs(p.x))*smoothstep(.75,1.4,r);
   col += vec3(.36,.12,.04)*exp(-abs(p.y)*44.-abs(p.x)*.22)*smoothstep(1.,1.85,r);
   // Fleeting blue-white meteors at different depths, with staggered passes.
@@ -189,10 +176,7 @@ void main() {
     float intensity = exp(-abs(tail)*620.-abs(offset.x)*24.)*smoothstep(-.004,0.,offset.x);
     col += vec3(.54,.74,1.)*intensity*horizon;
   }
-  if (body.w>0.) {
-    if (effect.w>.5) col = companion(col,relative);
-    else col += disruption(delta)*body.w*horizon;
-  }
+  if (body.w>0.) col += disruption(delta)*body.w*horizon;
   if (effect.z>0.) col += eruption(p,r);
   col = 1.-exp(-col);
   gl_FragColor = vec4(pow(col,vec3(.82)),1.);
@@ -262,17 +246,20 @@ function debris(uniforms) {
 }
 
 export function eclipse(canvas) {
-  const renderer = new THREE.WebGLRenderer({canvas, alpha:false, powerPreference:'low-power'});
+  const renderer = new THREE.WebGLRenderer({canvas, alpha:false, antialias:true, powerPreference:'low-power'});
   const foreground = createForeground();
   const scene = new THREE.Scene(), camera = new THREE.Camera();
   const bytes = new Uint8Array(256*256);
   for (let i=0; i<bytes.length; i++) bytes[i] = Math.random()*256;
   const grain = new THREE.DataTexture(bytes,256,256,THREE.RedFormat);
   grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
-  grain.magFilter = grain.minFilter = THREE.LinearFilter;
+  grain.generateMipmaps = true;
+  grain.minFilter = THREE.LinearMipmapLinearFilter;
+  grain.magFilter = THREE.LinearFilter;
   grain.needsUpdate = true;
   const uniforms = {
-    body:{value:new THREE.Vector4()}, effect:{value:new THREE.Vector4()}, tint:{value:new THREE.Vector4()},
+    body:{value:new THREE.Vector4()}, effect:{value:new THREE.Vector3()}, tint:{value:new THREE.Vector4()},
+    visitor:{value:null}, distant:{value:false},
     grain:{value:grain}, stars:{value:starField()}, t:{value:0},
     hole:{value:new THREE.Vector3()}, resolution:{value:new THREE.Vector2()}, pan:{value:new THREE.Vector2()}
   };
@@ -283,12 +270,12 @@ export function eclipse(canvas) {
   screen.frustumCulled = false;
   const particles = debris(uniforms);
   scene.add(screen, particles);
-  let scale = 1;
+  let scale = 1, farPass;
   return {
     draw(time, x, y, radius, panX, panY, event) {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       if (!w || !h) return;
-      const ratio = Math.min(devicePixelRatio,1.4,Math.sqrt(1700000/(w*h))) * scale;
+      const ratio = Math.min(devicePixelRatio,1.4,Math.sqrt(2100000/(w*h))) * scale;
       const width = Math.round(w*ratio), height = Math.round(h*ratio);
       if (canvas.width !== width || canvas.height !== height) renderer.setSize(width,height,false);
       uniforms.resolution.value.set(width,height);
@@ -297,21 +284,37 @@ export function eclipse(canvas) {
       uniforms.hole.value.set(x*ratio,(h-y)*ratio,radius*ratio);
       if (event && !event.visitor) {
         uniforms.body.value.set(event.x,event.y,event.size,event.fade);
-        uniforms.effect.value.set(event.stretch,event.shock,event.burst,Number(event.binary));
+        uniforms.effect.value.set(event.stretch,event.shock,event.burst);
         uniforms.tint.value.set(...event.color,event.direction);
       } else {
         uniforms.body.value.w = 0;
-        uniforms.effect.value.set(0,0,0,0);
+        uniforms.effect.value.set(0,0,0);
+      }
+      foreground.update(time,w,h,x,y,radius,panX,panY,event);
+      uniforms.distant.value = Boolean(event?.behind);
+      if (event?.behind) {
+        farPass ??= new THREE.WebGLRenderTarget(width,height);
+        farPass.setSize(width,height);
+        renderer.setRenderTarget(farPass);
+        renderer.setClearColor(0,0);
+        foreground.drawVisitor(renderer);
+        renderer.setRenderTarget(null);
+        uniforms.visitor.value = farPass.texture;
       }
       renderer.render(scene,camera);
-      foreground.draw(renderer,time,w/h,panX,panY,event);
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      if (event?.visitor && !event.behind) foreground.drawVisitor(renderer);
+      foreground.drawRocks(renderer);
+      renderer.autoClear = true;
     },
-    reduce() { scale = Math.max(.5,scale*.83); },
+    reduce() { scale = Math.max(.78,scale*.9); },
     dispose() {
       for (const mesh of [screen,particles]) {
         mesh.material.dispose();
         mesh.geometry.dispose();
       }
+      farPass?.dispose();
       foreground.dispose();
       grain.dispose();
       uniforms.stars.value.dispose();

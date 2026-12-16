@@ -55,7 +55,7 @@ Screenshots use sample progress. [See course search](docs/screenshots/search.png
 - **Four course libraries.** Machine Learning Specialization, Deep Learning Specialization, MIT 6.S191, and both fast.ai courses.
 - **One place to come back to.** MLP remembers your lesson and local video position. Search across courses and filter by activity type or completion.
 - **Practice as you go.** Play downloaded lectures, open local notebooks in Jupyter, and check off lectures, labs, and quizzes.
-- **See your study history.** The progress view shows daily activity, totals, and course completion. Progress is saved locally.
+- **See your study history.** The progress view shows daily activity, totals, and course completion. Progress is saved locally. Study days and streaks roll over at 3 AM local time.
 - **Find your next activity.** The orange segment marks the activity Continue opens. Required activities come first, followed by unfinished optional ones.
 
 [Report an issue](https://github.com/sickboydroid/mlp-study/issues) · [Developer notes](docs/maintenance.md)

@@ -31,7 +31,7 @@
     <a href="#progress" data-route><svg class="icon" aria-hidden="true"><use href="#icon-progress"/></svg>Progress</a>
   </div>
   <div class="header-progress" id="header-progress" role="group" aria-label="Study progress" hidden>
-    <span class="header-metric" title="Activities completed today">
+    <span class="header-metric" title="Activities completed today (day starts at 3 AM)">
       <svg class="icon" aria-hidden="true"><use href="#icon-today"/></svg>
       <strong id="header-today">–</strong><span class="sr-only"> completed today</span>
     </span>
@@ -41,7 +41,7 @@
     </span>
     <span class="header-metric" title="Consecutive days with completed activities">
       <svg class="icon" aria-hidden="true"><use href="#icon-streak"/></svg>
-      <strong id="header-streak">–</strong><span class="sr-only"> streak</span>
+      <strong id="header-streak">–</strong><span class="sr-only"> current streak</span>
     </span>
   </div>
   <div class="header-tools">
@@ -72,7 +72,7 @@
           <button type="button" data-theme-choice="dark" aria-pressed="false">Terminal</button>
           <button type="button" data-theme-choice="aubergine" aria-pressed="false">Ultraviolet</button>
         </fieldset>
-        <div class="sensory">
+        <div class="sensory" id="live-theme-settings" role="group" aria-label="Live theme settings" hidden>
           <label><input type="checkbox" id="motion"> Motion</label>
           <label><input type="checkbox" id="ambient"> Ambient sound</label>
           <label class="volume">Volume <input type="range" id="volume" min="0" max="100" value="35"></label>
@@ -120,13 +120,8 @@
 <div class="scene-tools" hidden>
   <button type="button" id="scene-sound" aria-pressed="false">Sound off</button>
   <button type="button" id="scene-motion">Pause</button>
-  <select id="encounter" aria-label="Start a cosmic event">
+  <select id="encounter" aria-label="Start a cosmic event" title="Choose a visitor again to see it pass behind the black hole">
     <option value="">Start event</option>
-    <option value="blue">Blue giant</option>
-    <option value="red">Red giant</option>
-    <option value="white">White dwarf</option>
-    <option value="leviathan">Void jellyfish</option>
-    <option value="binary">Black hole merger</option>
   </select>
   <button type="button" id="scene-back">Back to study</button>
 </div>
