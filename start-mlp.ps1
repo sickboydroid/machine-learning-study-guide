@@ -1,4 +1,4 @@
-param([switch]$DownloadCourses)
+param([switch]$DownloadCourses, [switch]$InstallShortcut)
 
 $ErrorActionPreference = 'Stop'
 
@@ -51,6 +51,21 @@ function Get-StudyPython {
 }
 
 $python = Get-StudyPython
+if ($InstallShortcut) {
+    $programs = [Environment]::GetFolderPath('Programs', 'Create')
+    if (-not $programs) { throw 'Windows could not locate the Start menu for this user.' }
+    $target = Join-Path $programs 'MLP - Machine Learning Path.lnk'
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut($target)
+    $shortcut.TargetPath = $python
+    $shortcut.Arguments = '"{0}" --launch' -f (Join-Path $PSScriptRoot 'study_shortcut.py')
+    $shortcut.WorkingDirectory = $PSScriptRoot
+    $shortcut.IconLocation = '{0},0' -f (Join-Path $PSScriptRoot 'assets\guide-icon.ico')
+    $shortcut.Description = 'Open MLP and resume course downloads'
+    $shortcut.Save()
+    Write-Host "Installed the MLP Start menu shortcut at $target"
+    exit 0
+}
 $environment = Join-Path $PSScriptRoot '.venv'
 $notebook = Join-Path $environment 'Scripts\jupyter-notebook.exe'
 $notebookReady = Join-Path $environment 'mlp-notebooks-ready'
