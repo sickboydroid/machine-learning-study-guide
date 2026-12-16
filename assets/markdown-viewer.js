@@ -5,8 +5,14 @@ function createMarkdownViewer(dialog, request) {
   const body = dialog.querySelector('.markdown-body');
   const raw = dialog.querySelector('a');
   const back = dialog.querySelector('#markdown-back');
+  raw.insertAdjacentHTML('afterend',
+    '<button type="button" id="markdown-copy" disabled>Copy Markdown down</button>' +
+    '<span id="markdown-copy-status" role="status"></span>');
+  const copy = dialog.querySelector('#markdown-copy');
+  const copyStatus = dialog.querySelector('#markdown-copy-status');
   let navigation = [];
   let loading;
+  let source;
 
   function localRoute(kind, file, path) {
     return kind + '/' + file + (path ? '?' + new URLSearchParams({path}) : '');
@@ -91,6 +97,9 @@ function createMarkdownViewer(dialog, request) {
     loading?.abort();
     const controller = new AbortController();
     loading = controller;
+    source = undefined;
+    copy.disabled = true;
+    copyStatus.textContent = '';
     back.hidden = !navigation.length;
     title.textContent = entry.name;
     body.textContent = 'Loading…';
@@ -107,10 +116,25 @@ function createMarkdownViewer(dialog, request) {
       body.replaceChildren(fragment);
       body.scrollTop = entry.scroll ?? 0;
       if (entry.hash && entry.scroll === undefined) scrollToSection(entry.hash);
+      source = data.source;
+      copy.disabled = false;
     } catch (error) {
       if (!controller.signal.aborted) body.textContent = error.message;
     }
   }
+
+  copy.addEventListener('click', async () => {
+    if (source === undefined) return;
+    const controller = loading;
+    copyStatus.textContent = '';
+    let message = 'Markdown copied.';
+    try {
+      await navigator.clipboard.writeText(source);
+    } catch {
+      message = 'Could not copy Markdown.';
+    }
+    if (!controller.signal.aborted && dialog.open) copyStatus.textContent = message;
+  });
 
   back.addEventListener('click', () => {
     if (navigation.length) {
@@ -121,11 +145,12 @@ function createMarkdownViewer(dialog, request) {
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     loading?.abort();
+    source = undefined;
     body.replaceChildren();
   });
   return (file, name) => {
     navigation = [];
     if (!dialog.open) dialog.showModal();
-    load({file, name});
+    return load({file, name});
   };
 }

@@ -9,9 +9,9 @@ export function buildFlyby(kind) {
     color,metalness,roughness:.5,side:T.DoubleSide,flatShading:true
   });
   const light = color => new T.MeshBasicMaterial({color,side:T.DoubleSide});
-  const silver=coat(0xc6d0db), iron=coat(0x414957), rust=coat(0xdf6631);
-  const gold=coat(0xf0ac42), glass=coat(0x223765), black=coat(0x131629);
-  const ice=light(0x70efff), amber=light(0xff7f31);
+  const silver=coat(0xc6d0db), iron=coat(0x414957), rust=coat(0xae6446);
+  const gold=coat(0xbd884f), glass=coat(0x303949), black=coat(0x131629);
+  const ice=light(0xb8d5da), amber=light(0xff7f31);
   const cube=new T.BoxGeometry(), ball=new T.SphereGeometry(1,16,10);
   function mesh(g,m,x=0,y=0,z=0,parent=root) {
     const part=new T.Mesh(g,m);
@@ -101,39 +101,8 @@ export function buildFlyby(kind) {
     mesh(new T.CylinderGeometry(.32,.32,.028,24),silver,0,0,.31,cap);
     updates.push(t=>cap.rotation.x=1.46+.34*Math.cos(.85*t));
     wing(-.32,-.29); wing(.32,-.29);
-  } else if (kind==='cargo') {
-    for(let i=0;i<5;i++) {
-      const crate=pivot();
-      const size=1-i*.095;
-      crate.scale.setScalar(size);
-      box([rust,silver,gold,iron,rust][i],0,0,0,.65,.41,.42,crate);
-      for(let k=-2;k<=2;k++) box(iron,k*.136,0,0,.028,.435,.45,crate);
-      box(silver,0,0,.227,.175,.105,.01,crate);
-      for(let k=-1;k<=1;k++) box(black,k*.038,0,.235,.016,.067,.01,crate);
-      updates.push(t=>{
-        const a=i*2.4+.1*t;
-        crate.position.set(i ? .84*Math.sin(a):0,i ? .74*Math.cos(a):0,.22*Math.sin(t*.27+i));
-        crate.rotation.set(t*.12*(i+1),i+t*.19,t*.21);
-      });
-    }
-  } else if (kind==='tank') {
-    tube(rust,0,.335,1.1);
-    for(const s of [-1,1]) {
-      sphere(silver,0,s*.55,0,.334).scale.y=.224;
-      tube(iron,s*.5,.36,.093);
-      tube(silver,s*.36,.35,.04);
-    }
-    tube(iron,.8,.11,.132);
-    for(let i=0;i<25;i++) {
-      const puff=sphere(ice,0,0,0,.015);
-      updates.push(t=>{
-        const u=(t*.43+i/25)%1;
-        puff.position.set(u*.28*Math.sin(i*31),.86+u*.88,u*.2*Math.cos(i*15));
-        puff.scale.setScalar(.019*(1-u));
-      });
-    }
   } else if (kind==='sail') {
-    const foil=coat(0xffce77,.68);
+    const foil=coat(0xd0a470,.68);
     for(let i=0;i<4;i++) {
       const arm=pivot();
       arm.rotation.z=i*tau/4;
@@ -153,20 +122,6 @@ export function buildFlyby(kind) {
     }
     sphere(iron,0,0,0,.14);
     beacon(0,0,.14);
-  } else if (kind==='truss') {
-    for(const y of [-.17,.17]) for(const z of [-.17,.17]) {
-      box(silver,0,y,z,2.2,.033,.033);
-      for(let j=0;j<6;j++) {
-        const x=-1.08+.36*j;
-        link(j%3?iron:gold,[x,y,z],[x+.36,-y,z],.021);
-        link(silver,[x,y,z],[x,y,-z],.02);
-      }
-    }
-    box(black,-.74,0,0,.35,.45,.45);
-    const panel=pivot(.44,.17,0);
-    for(let i=0;i<7;i++) box(silver,0,.06+.082*i,0,.57,.07,.024,panel);
-    updates.push(t=>panel.rotation.x=.61*Math.sin(t*.62));
-    beacon(-.75,.27,0);
   } else if (kind==='capsule') {
     tube(silver,0,.28,1.04,.68);
     tube(black,-.57,.7,.17,.64);
@@ -193,26 +148,9 @@ export function buildFlyby(kind) {
     box(black,0,0,0,.59,.13,.14,scanner);
     for(let i=-1;i<=1;i++) sphere(ice,i*.16,0,.075,.042,scanner);
     updates.push(t=>scanner.rotation.z=t*.9);
-  } else if (kind==='gyro') {
-    for(let i=0;i<4;i++) {
-      const g=pivot();
-      hoop(i%2?gold:silver,1-i*.2,.045,tau,g);
-      for(const s of [-1,1]) sphere(ice,s*(1-i*.2),0,0,.056,g);
-      updates.push(t=>g.rotation.set(t*(i+1)*.31,t*.39+i,i*.57));
-    }
-    mesh(new T.OctahedronGeometry(.23),ice);
-  } else if (kind==='geode') {
-    mesh(new T.DodecahedronGeometry(.59),iron);
-    for(let i=0;i<24;i++){
-      const a=i*2.4, v=new T.Vector3(Math.cos(a),Math.sin(a),Math.sin(i*13.4)).normalize();
-      const crystal=mesh(new T.CylinderGeometry(.046,.152,.55+.39*Math.cos(i),5),coat(i%2?0x297ea4:0x7457cc,.2));
-      crystal.position.copy(v).multiplyScalar(.68);
-      crystal.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v);
-      updates.push(t=>crystal.material.emissive.setRGB(.02,.23,.53).multiplyScalar(.58+.39*Math.sin(1.4*t+i)));
-    }
   } else if (kind==='swarm') {
-    const membrane=coat(0x146983,.17);
-    membrane.emissive.setRGB(.008,.074,.14);
+    const membrane=coat(0x46546a,.17);
+    membrane.emissive.setRGB(.009,.024,.041);
     for(let i=0;i<8;i++) {
       const ray=pivot();
       sphere(black,0,0,0,.049,ray).scale.x=.17;

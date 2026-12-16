@@ -67,7 +67,7 @@ Screenshots use sample progress. [See course search](docs/screenshots/search.png
 - **One place to come back to.** MLP remembers your lesson and local video position. Search across courses and filter by activity type or completion.
 - **Practice as you go.** Play downloaded lectures, open local notebooks in Jupyter, and check off lectures, labs, and quizzes.
 - **Choose your appearance.** Eclipse is the default theme. Use **Change theme** to switch themes or follow your system setting. MLP remembers your choice.
-- **See your study history.** The progress view shows daily activity, totals, and course completion. Progress is saved locally.
+- **See your study history.** The progress view shows daily activity, totals, and course completion. Progress is saved locally. Study days and streaks roll over at 3 AM local time.
 - **Find your next activity.** The orange segment marks the activity Continue opens. Required activities come first, followed by unfinished optional ones.
 
 [Report an issue](https://github.com/sickboydroid/mlp-study/issues) · [Developer notes](docs/maintenance.md)

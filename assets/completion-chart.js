@@ -35,7 +35,56 @@ function monthlyCompletions(days) {
   return [...months].map(([day, count]) => ({day, completed:count}));
 }
 
-function createCompletionHistory(stats, totalItems) {
+function createStreakHistory() {
+  const panel = el('details', undefined, 'streak-overview');
+  const summary = el('summary');
+  const length = el('strong');
+  summary.append(el('span', 'Current streak'), length);
+  const current = el('div', undefined, 'streak-detail');
+  const past = el('details', undefined, 'past-streaks');
+  const pastLabel = el('summary');
+  const list = el('div', undefined, 'streak-list');
+  past.append(pastLabel, list);
+  panel.append(summary, current, past);
+
+  const dateFormat = new Intl.DateTimeFormat(undefined, {month:'short', day:'numeric', year:'numeric'});
+  const dateAtNoon = day => new Date(day + 'T12:00:00');
+  const days = count => count.toLocaleString() + (count === 1 ? ' day' : ' days');
+  let previous;
+
+  function details(streak) {
+    const range = dateFormat.formatRange(dateAtNoon(streak.start), dateAtNoon(streak.end));
+    const count = streak.completed.toLocaleString() + (streak.completed === 1 ? ' item completed' : ' items completed');
+    return [el('p', range), el('p', count)];
+  }
+
+  function update(stats) {
+    const active = stats.currentStreakDetails;
+    const history = stats.pastStreaks;
+    const signature = JSON.stringify([active, history]);
+    if (signature === previous) return;
+    previous = signature;
+    length.textContent = days(stats.currentStreak);
+    current.replaceChildren(...(active ? details(active) : [el('p', 'No active streak.')]));
+    pastLabel.textContent = 'Past streaks (' + history.length.toLocaleString() + ')';
+    const expanded = new Set([...list.querySelectorAll('details[open]')].map(row => row.dataset.start));
+    list.replaceChildren(...history.map(streak => {
+      const row = el('details');
+      row.dataset.start = streak.start;
+      row.open = expanded.has(streak.start);
+      const label = el('summary', days(streak.days) + ' · Ended ' + dateFormat.format(dateAtNoon(streak.end)));
+      const body = el('div', undefined, 'streak-detail');
+      body.append(...details(streak));
+      row.append(label, body);
+      return row;
+    }));
+    if (!history.length) list.append(el('p', 'No past streaks yet.', 'streak-detail'));
+  }
+
+  return {panel, update};
+}
+
+function createCompletionHistory(stats, totalItems, selected = '7') {
   const timeline = topic('Completion history');
   const chartBody = el('div', undefined, 'chart-body');
   const controls = el('div', undefined, 'chart-controls');
@@ -46,6 +95,7 @@ function createCompletionHistory(stats, totalItems) {
   const range = el('select');
   range.setAttribute('aria-label', 'Completion history date range');
   range.append(new Option('Last 7 days', '7'), new Option('Last 30 days', '30'), new Option('All time by month', 'all'));
+  range.value = selected;
   const plot = el('div');
   const undated = el('p', undefined, 'file-source');
   const months = monthlyCompletions([...stats.history, ...stats.days]);

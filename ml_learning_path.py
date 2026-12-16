@@ -34,6 +34,8 @@ FAST_DIR = "fast.ai - Practical Deep Learning for Coders"
 DEFAULT_ROOT = HERE
 DEFAULT_THEME = "eclipse"
 THEMES = {"system", "light", "dark", "sepia", "aubergine", "eclipse"}
+THEME_TOGGLE_DEFAULTS = {"motion": None, "ambient": False, "chimes": True}
+THEME_SETTINGS_DEFAULTS = {**THEME_TOGGLE_DEFAULTS, "volume": 35}
 LEGACY_THEMES = {"orbit": "eclipse", "dawn": "eclipse",
                  "glacier": "light", "blush": "sepia", "midnight": "dark", "glossy": "aubergine"}
 PROGRAM_DIRECTORIES = dict(ml=ML_DIR, dl=DL_DIR, mit=MIT_DIR, fast=FAST_DIR)
@@ -81,7 +83,7 @@ ML_OPTIONAL_LABS = {
 }
 ML_LAB_ARCHIVE = "https://github.com/mohadeseh-ghafoori/Coursera-Machine-Learning-Specialization"
 ASSETS = {
-    "assets/fleet.js", "assets/drifters.js", "assets/eclipse.js", "assets/three/three.core.min.js", "assets/three/three.module.min.js",
+    "assets/marine.js", "assets/fleet.js", "assets/drifters.js", "assets/eclipse.js", "assets/three/three.core.min.js", "assets/three/three.module.min.js",
     "assets/sky.js", "assets/ridge.webp", "assets/guide.css", "assets/guide.js", "assets/completion-chart.js", "assets/fonts/adwaita-sans.woff2", "assets/guide-icon.svg",
     "assets/plyr/plyr.css", "assets/plyr/plyr.min.js",
     "assets/plyr/plyr.svg", "assets/plyr/blank.mp4",
@@ -579,11 +581,18 @@ class Library:
         visited.update(self.legacy_visit_keys[key] for (key,) in legacy_visits if key in self.legacy_visit_keys)
         theme = entries.get("theme", DEFAULT_THEME)
         theme = LEGACY_THEMES.get(theme, theme)
+        theme_settings = dict(THEME_SETTINGS_DEFAULTS)
+        for name in THEME_TOGGLE_DEFAULTS:
+            value = entries.get(f"theme/{name}")
+            if value in {"0", "1"}:
+                theme_settings[name] = value == "1"
+        theme_settings["volume"] = int(entries.get("theme/volume", theme_settings["volume"]))
         return {
             "week": last_week if last_week in self.weeks else None,
             "item": item,
             "scroll": scroll,
             "theme": theme if theme in THEMES else DEFAULT_THEME,
+            "themeSettings": theme_settings,
             "sidebarWidth": int(entries["sidebar"]) if "sidebar" in entries else None,
             "videos": {key: int(value) for key, value in entries.items()
                        if key in self.video_keys and value.isdecimal()},
@@ -606,6 +615,12 @@ class Library:
         elif key == "theme":
             value = LEGACY_THEMES.get(value, value)
             if value not in THEMES:
+                raise KeyError(value)
+        elif key == "theme/volume":
+            if not value.isdecimal() or not 0 <= int(value) <= 100:
+                raise KeyError(value)
+        elif key.startswith("theme/"):
+            if key.removeprefix("theme/") not in THEME_TOGGLE_DEFAULTS or value not in {"0", "1"}:
                 raise KeyError(value)
         elif key == "sidebar":
             if not value.isdecimal() or not 220 <= int(value) <= 528:
@@ -771,7 +786,8 @@ def handler_for(library, page, token, host, notebooks=None):
                     completed = library.completed()
                     resume = library.resume_state()
                 except (OSError, sqlite3.Error):
-                    completed, resume = None, {"week": None, "item": None, "scroll": None, "theme": "system",
+                    completed, resume = None, {"week": None, "item": None, "scroll": None, "theme": DEFAULT_THEME,
+                                               "themeSettings": THEME_SETTINGS_DEFAULTS,
                                                "sidebarWidth": None, "videos": {}, "visited": []}
                 return self.send_json(200, {"sections": library.sections, "completed": completed,
                                             "exercises": library.exercise_roots, "resume": resume,
@@ -865,14 +881,17 @@ def handler_for(library, page, token, host, notebooks=None):
                 return
             week = re.fullmatch(r"position/([a-z0-9-]+/w\d{1,3}(?:/[a-z0-9-]{1,100}/(?:\d{1,6}|-))?)", route)
             theme = re.fullmatch(r"theme/([a-z-]{1,20})", route)
+            theme_setting = re.fullmatch(r"theme-setting/([a-z]{1,12})/(\d{1,3})", route)
             sidebar = re.fullmatch(r"sidebar/(\d{3})", route)
             playback = re.fullmatch(r"playback/([a-f0-9]{24})/(\d{1,5})", route)
             visited = re.fullmatch(r"(visited/[a-f0-9]{24})", route)
-            if week or theme or sidebar or playback or visited:
+            if week or theme or theme_setting or sidebar or playback or visited:
                 if week:
                     key, value = "week", week[1]
                 elif theme:
                     key, value = "theme", theme[1]
+                elif theme_setting:
+                    key, value = "theme/" + theme_setting[1], theme_setting[2]
                 elif sidebar:
                     key, value = "sidebar", sidebar[1]
                 elif playback:

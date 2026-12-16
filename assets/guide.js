@@ -10,6 +10,7 @@ const searchForm = byId('global-search');
 const searchToggle = byId('search-toggle');
 const themeControl = byId('theme-control');
 const themeChoices = [...(themeControl?.querySelectorAll('[data-theme-choice]') || [])];
+const liveThemeSettings = themeControl?.querySelector('.sensory');
 const oldThemePicker = byId('theme-picker');
 const sidebarResize = byId('sidebar-resize');
 const layout = document.querySelector('.layout');
@@ -76,6 +77,7 @@ let searchTimer;
 let celebrationTimer;
 let audio;
 let activityRequest = 0;
+let showProgressActivity;
 let sidebarSave = Promise.resolve();
 let sidebarDrag;
 const savingCompletions = new Set();
@@ -120,6 +122,32 @@ function button(label, action, className) {
   return node;
 }
 
+async function whileOpening(control, open) {
+  const label = [...control.childNodes];
+  const accessibleName = control.getAttribute('aria-label');
+  const hadFocus = control === document.activeElement;
+  const link = control.matches('a');
+  if (link) control.setAttribute('aria-disabled', 'true');
+  else control.disabled = true;
+  control.setAttribute('aria-busy', 'true');
+  if (accessibleName) control.setAttribute('aria-label', 'Opening…');
+  control.textContent = 'Opening…';
+  const minimum = new Promise(resolve => setTimeout(resolve, 2000));
+  try {
+    return await open();
+  } finally {
+    await minimum;
+    control.replaceChildren(...label);
+    if (accessibleName) control.setAttribute('aria-label', accessibleName);
+    control.removeAttribute('aria-busy');
+    if (link) control.removeAttribute('aria-disabled');
+    else control.disabled = false;
+    if (hadFocus && control.isConnected && document.activeElement === document.body) {
+      control.focus({preventScroll:true});
+    }
+  }
+}
+
 function showSearch(open, focus = true) {
   if (open && themeControl) themeControl.open = false;
   searchForm.hidden = !open;
@@ -136,6 +164,7 @@ function applyTheme(preference = theme) {
   if (oldThemePicker) oldThemePicker.value = theme;
   for (const button of themeChoices) button.setAttribute('aria-pressed', String(button === choice));
   document.documentElement.dataset.theme = theme === 'system' ? (systemDark.matches ? 'dark' : 'light') : theme;
+  if (liveThemeSettings) liveThemeSettings.hidden = theme !== 'eclipse';
   universe?.select(theme === 'eclipse');
   syncAmbience?.();
 }
@@ -264,7 +293,7 @@ async function chooseApp(file, visitKey) {
     const other = el('details', undefined, 'other-apps');
     other.append(el('summary', 'Other installed apps'));
     for (const app of data.apps) {
-      const element = button(app.name, async () => {
+      const element = button(app.name, event => whileOpening(event.currentTarget, async () => {
         try {
           const result = await request('open/' + file + '/with/' + app.key, {method:'POST'});
           recordVisit(visitKey);
@@ -274,7 +303,7 @@ async function chooseApp(file, visitKey) {
         } catch (failure) {
           if (!controller.signal.aborted) error.textContent = failure.message;
         }
-      }, 'app-choice');
+      }), 'app-choice');
       if (app.detail) {
         element.append(el('span', app.detail));
         list.append(element);
@@ -471,11 +500,13 @@ playerComplete.addEventListener('click', () => {
   if (id) setCompletion(id, !completed.has(id));
 });
 
-byId('player-vlc').addEventListener('click', async () => {
+byId('player-vlc').addEventListener('click', event => {
   if (!watching) return;
   const session = watching;
-  session.media.pause();
-  if (await openLocal('open/' + session.file + '/vlc')) recordVisit(session.visitKey);
+  whileOpening(event.currentTarget, async () => {
+    session.media.pause();
+    if (await openLocal('open/' + session.file + '/vlc')) recordVisit(session.visitKey);
+  });
 });
 
 window.addEventListener('keydown', event => {
@@ -572,20 +603,28 @@ function recordVisit(key) {
 function action(link, title, primary = false, step) {
   if (link.action === 'browse') return anchor(link.label, '#exercise/' + link.file);
   if (link.action === 'external') return anchor(link.label, link.url, false);
-  if (link.action === 'play') return button(link.label, () => play(link, title, step), primary ? 'primary' : '');
-  if (link.markdown && link.action !== 'view') return button(link.label, () => {
-    previewMarkdown(link.file, title);
+  const opening = open => button(link.label, event => whileOpening(event.currentTarget, open), primary ? 'primary' : '');
+  if (link.action === 'play') return opening(() => play(link, title, step));
+  if (link.markdown && link.action !== 'view') return opening(() => {
     recordVisit(link.visitKey);
-  }, primary ? 'primary' : '');
+    return previewMarkdown(link.file, title);
+  });
   if (link.action === 'vlc' || link.action === 'open') {
     const route = 'open/' + link.file + (link.action === 'vlc' ? '/vlc' : '');
-    return button(link.label, async () => {
+    return opening(async () => {
       if (await openLocal(route)) recordVisit(link.visitKey);
-    }, primary ? 'primary' : '');
+    });
   }
   const fileLink = anchor(link.label, 'file/' + link.file, false);
-  fileLink.addEventListener('click', () => recordVisit(link.visitKey));
-  if (primary) fileLink.className = 'primary';
+  if (primary) {
+    fileLink.className = 'primary';
+    const open = event => {
+      if (fileLink.getAttribute('aria-disabled') === 'true') event.preventDefault();
+      else whileOpening(fileLink, () => recordVisit(link.visitKey));
+    };
+    fileLink.addEventListener('click', open);
+    fileLink.addEventListener('auxclick', event => { if (event.button === 1) open(event); });
+  } else fileLink.addEventListener('click', () => recordVisit(link.visitKey));
   return fileLink;
 }
 
@@ -644,19 +683,31 @@ function updateProgress() {
   }
 }
 
+function scheduleStudyDay() {
+  const now = new Date();
+  const next = new Date(now);
+  next.setHours(3, 0, 0, 0);
+  if (next <= now) next.setDate(next.getDate()+1);
+  setTimeout(() => {
+    refreshHeaderActivity();
+    scheduleStudyDay();
+  }, next-now+100);
+}
+
 async function refreshHeaderActivity() {
-  if (!canSave || serverStopped) return;
+  if ((!canSave && !showProgressActivity) || serverStopped) return;
   const generation = ++activityRequest;
   try {
     const data = await request('activity');
     if (generation === activityRequest) {
-      const today = byId('header-today');
-      if (today) today.textContent = (data.completedToday ?? data.days.at(-1)?.completed ?? 0).toLocaleString();
-      byId('header-streak').parentElement.classList.toggle('burning', data.currentStreak > 0);
-      byId('header-streak').textContent = data.currentStreak.toLocaleString() + (today ? 'd' : '-day streak');
+      byId('header-today').textContent = data.completedToday.toLocaleString();
+      const streak = byId('header-streak');
+      streak.parentElement.classList.toggle('burning', data.completedToday > 0);
+      streak.textContent = data.currentStreak.toLocaleString() + 'd';
+      showProgressActivity?.(data);
     }
-  } catch {
-    // Progress remains usable when completion history is temporarily unavailable.
+  } catch (error) {
+    if (generation === activityRequest) showProgressActivity?.(null, error);
   }
 }
 
@@ -1113,7 +1164,7 @@ async function renderExercises(id, generation) {
   content.append(group);
 }
 
-async function renderProgress(generation) {
+async function renderProgress() {
   const cover = heading('Study history', 'Progress');
   cover.classList.add('cover');
   content.append(cover);
@@ -1154,16 +1205,26 @@ async function renderProgress(generation) {
   }
   content.append(group);
 
-  try {
-    const stats = await request('activity');
-    if (generation === viewGeneration) timeline.replaceWith(createCompletionHistory(stats, completed.size));
-  } catch (error) {
-    if (generation === viewGeneration) {
+  const streaks = createStreakHistory();
+  let historyData;
+  showProgressActivity = (stats, error) => {
+    if (error && !historyData) {
       const unavailable = topic('Completion history');
       unavailable.append(el('p', error.message, 'progress-summary'));
-      timeline.replaceWith(unavailable);
+      timeline.replaceChildren(unavailable);
     }
-  }
+    if (!stats) return;
+    if (stats.pastStreaks) {
+      streaks.update(stats);
+      if (!streaks.panel.isConnected) overview.append(streaks.panel);
+    }
+    const signature = JSON.stringify([stats.days, stats.history, completed.size]);
+    if (signature === historyData) return;
+    historyData = signature;
+    const range = timeline.querySelector('select')?.value;
+    timeline.replaceChildren(createCompletionHistory(stats, completed.size, range));
+  };
+  await refreshHeaderActivity();
 }
 
 function renderStorageLocations(storage) {
@@ -1174,7 +1235,7 @@ function renderStorageLocations(storage) {
     const row = el('div', undefined, 'row');
     const value = el('div');
     value.append(el('span', label, 'title'), el('code', storage[key], 'asset-path'));
-    const open = button('Open folder', async () => {
+    const open = button('Open folder', event => whileOpening(event.currentTarget, async () => {
       const error = byId('data-error');
       error.textContent = '';
       try {
@@ -1182,7 +1243,7 @@ function renderStorageLocations(storage) {
       } catch (failure) {
         error.textContent = failure.message;
       }
-    });
+    }));
     open.setAttribute('aria-label', 'Open folder for ' + label);
     row.append(value, open);
     entries.append(row);
@@ -1356,11 +1417,12 @@ async function render({move = false, preserveMobile = false, resume} = {}) {
     target = activeItem;
   }
   content.replaceChildren();
+  showProgressActivity = undefined;
   markNavigation(studyView ? week : null, page);
   try {
     if (searching) await renderSearch(term, generation);
     else if (exercisePage) await renderExercises(exercise?.[1], generation);
-    else if (page === 'progress') await renderProgress(generation);
+    else if (page === 'progress') await renderProgress();
     else if (week) renderWeek(week, target);
   } catch (error) {
     if (generation === viewGeneration) content.append(el('p', error.message, 'file-source'));
@@ -1528,13 +1590,21 @@ document.addEventListener('click', event => {
   navigate(link.hash);
 });
 searchToggle.addEventListener('click', () => showSearch(searchForm.hidden));
+function saveThemePreference(path) {
+  if (!canSave) return;
+  themeSave = themeSave.then(() => request(path, {method:'POST', keepalive:true}))
+    .catch(error => note(error.message, true));
+}
+
 function changeTheme(preference) {
   applyTheme(preference);
-  if (canSave) {
-    themeSave = themeSave.then(() => request('theme/' + preference, {method:'POST', keepalive:true}))
-      .catch(error => note(error.message, true));
-  }
+  saveThemePreference('theme/' + preference);
 }
+liveThemeSettings?.addEventListener('change', event => {
+  const input = event.target;
+  const value = input.type === 'checkbox' ? Number(input.checked) : input.value;
+  saveThemePreference('theme-setting/' + input.id + '/' + value);
+});
 for (const choice of themeChoices) {
   choice.addEventListener('click', () => {
     changeTheme(choice.dataset.themeChoice);
@@ -1619,6 +1689,14 @@ if (location.protocol === 'file:') {
   renderStorageLocations(data.storage);
   canSave = Array.isArray(data.completed);
   completed = new Set(data.completed || []);
+  const settings = data.resume.themeSettings;
+  if (settings) {
+    byId('ambient').checked = settings.ambient;
+    byId('volume').value = settings.volume;
+    byId('volume').dispatchEvent(new Event('input'));
+    byId('chimes').checked = settings.chimes;
+    if (settings.motion !== null) universe?.restoreMotion(settings.motion);
+  }
   applyTheme(data.resume.theme);
   if (data.resume.sidebarWidth) layout.style.setProperty('--sidebar-width', data.resume.sidebarWidth + 'px');
   syncSidebarRange();
@@ -1639,7 +1717,10 @@ if (location.protocol === 'file:') {
   await render({resume, move:!resume && Boolean(location.hash)});
   window.focus();
   if (document.activeElement === document.body) content.focus({preventScroll:true});
-  if (canSave) refreshHeaderActivity();
+  if (canSave) {
+    if (!showProgressActivity) refreshHeaderActivity();
+    scheduleStudyDay();
+  }
   window.addEventListener('focus', refreshHeaderActivity);
 }).catch(error => {
   content.textContent = error.message;
