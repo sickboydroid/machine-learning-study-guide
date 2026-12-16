@@ -14,7 +14,7 @@ import shutil
 import sqlite3
 import sys
 from threading import Lock, Thread
-from time import sleep
+from time import monotonic, sleep
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlsplit
 from urllib.request import urlopen
@@ -1011,7 +1011,9 @@ def stop(root):
                     connection.close()
             except (OSError, HTTPException, ValueError) as error:
                 raise OSError(f"Could not stop the guide server. {error}") from error
-            for _ in range(80):
+            # Jupyter may still be stopping kernels after the guide accepts the request.
+            deadline = monotonic() + 30
+            while monotonic() < deadline:
                 try:
                     lock_file(lock)
                     break
