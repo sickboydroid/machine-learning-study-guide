@@ -1,26 +1,17 @@
-# Train two image classifiers with Keras
+# Train two image classifiers in Keras
 
-Build a compact binary CNN for smile detection and a multiclass CNN for hand-sign digits. Audit the different contracts before comparing the training histories.
+Build one CNN for smile detection and another to distinguish six hand signs.
 
 ## Setup
 
-Use TensorFlow 2/Keras, h5py, NumPy, and Matplotlib. Under Deep Learning Specialization → Course 4 → Week 1 → `labs/W1A2/datasets`, use the `train_happy.h5` / `test_happy.h5` pair and the `train_signs.h5` / `test_signs.h5` pair. For both sets the training arrays are `train_set_x` and `train_set_y` and the test arrays are `test_set_x` and `test_set_y`. Read `list_classes` in each test file. Images are 64 × 64 RGB.
+Use TensorFlow 2/Keras, h5py, and Matplotlib. Under Deep Learning Specialization → Course 4 → Week 1 → `labs/W1A2/datasets`, use `train_happy.h5` and `test_happy.h5` for smiles and `train_signs.h5` and `test_signs.h5` for hand signs. Read images and labels from `train_set_x`, `train_set_y`, `test_set_x`, and `test_set_y` in their respective files. The test files contain `list_classes`.
 
 ## Tasks
 
-### Build and audit the models
-
-- [ ] Display examples for each task, check class counts and image scaling, and allocate validation subsets from the training data. Keep the official test data for final evaluation.
-- [ ] Build a Sequential binary classifier with one 32-filter convolution block, batch normalization, ReLU, and 2 × 2 max pooling. Use a 7 × 7 convolution and keep a 64 × 64 feature map before pooling. Produce one probability per image.
-- [ ] Build a Functional API six-class classifier with two convolution blocks. Use 8 and 16 filters, kernel sizes 4 × 4 and 2 × 2, and pooling that reduces 64 × 64 to 8 × 8 and then 2 × 2. Use ReLU and produce a six-class probability vector for each image.
-- [ ] Report layer shapes and trainable parameter counts just before and after each pooling stage and at the output. Justify each output, target representation, and training loss as a matched set.
-
-### Train, evaluate, and compare
-
-- [ ] Train both models and plot their training and validation losses and accuracies from the recorded histories. Choose the evaluation checkpoint for each from its validation history.
-- [ ] Evaluate the binary model with a confusion matrix and inspect the photos behind one error of each kind. Evaluate the hand-sign model per class and show the two most frequently confused labels with examples.
-- [ ] Reduce one pooling window in the hand-sign CNN and compare how the change affects geometry, parameter counts, validation accuracy, and runtime under the same training budget.
+1. **Train the smile model.** Use Keras Sequential with one convolution block, 32 filters of size 7 × 7, batch normalization, ReLU, and 2 × 2 max pooling. Use normalized 64 × 64 RGB inputs and a single probability output. Check the label and output shapes on one batch.
+2. **Train the hand-sign model.** Use the Functional API with two convolution blocks. Use 8 and 16 filters, sizes 4 × 4 and 2 × 2, and spatial sizes 8 × 8 and 2 × 2 after pooling. Use ReLU and six output probabilities. Check the feature map shapes and the loss for this task.
+3. **Read the results.** Plot train and validation curves from both models, then evaluate them on their test sets. Look at mistakes from each and identify one recurring confusion.
 
 ## Done when
 
-- [ ] You can rerun both models from the raw datasets and present architecture checks, labeled learning curves, and a comparison of how the pooling change affected the six-class task.
+- Both models train from the supplied data and you can explain how their targets and outputs differ using one batch from each.

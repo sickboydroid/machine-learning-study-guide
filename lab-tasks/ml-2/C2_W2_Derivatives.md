@@ -1,33 +1,25 @@
-# Measure a derivative before trusting it
+# See how close a numerical derivative gets
 
-Compare numerical and symbolic derivatives and find where a finite calculation stops helping.
+Estimate derivatives from small input changes and find where the estimates lose accuracy.
 
 ## Setup
 
-Use Python, NumPy, and SymPy. Use floating-point steps from $10^{-1}$ down to $10^{-16}$ in powers of ten. The test functions are $w^2$, $2w$, $w^3$, $1/w$, and $1/w^2$.
+Use NumPy, SymPy, and Matplotlib. Test these functions and input values.
+
+| Function | Inputs |
+| --- | --- |
+| $w^2$ | −3, 0, 2, 3 |
+| $2w$ | −3, 0, 3 |
+| $w^3$ | −2, 0, 2 |
+| $1/w$ | −2, 0.1, 2 |
+| $1/w^2$ | −4, 0.1, 4 |
 
 ## Tasks
 
-### Build and verify an estimator
-
-- [ ] Write a function that estimates the derivative at a supplied point from two function evaluations separated by a supplied positive step. Return the estimated slope.
-- [ ] Find symbolic derivatives for the five functions and evaluate them at the points below. Obtain a numerical estimate for each same pair using a step of 0.001.
-
-  | Function | Evaluation points |
-  | --- | --- |
-  | $w^2$ | −3, 0, 2, 3 |
-  | $2w$ | −3, 0, 3 |
-  | $w^3$ | −2, 0, 2 |
-  | $1/w$ | −2, 0.1, 2 |
-  | $1/w^2$ | −4, 0.1, 4 |
-
-- [ ] Produce a table of numerical slopes, symbolic slopes, absolute errors, and any undefined evaluations. Demonstrate how your procedure handles input zero for either reciprocal function.
-
-### Investigate the step size
-
-- [ ] Repeat on $w^2$ at 3 and $1/w$ at 0.1 for all prescribed step sizes. Plot absolute error versus step on logarithmic axes and account for any zero or non-finite values you observe.
-- [ ] Explain whether reducing the step always improves the estimate. Use evidence from the experiment and connect derivative signs to the behavior of at least two test functions.
+1. **Estimate each slope.** Write a derivative estimator that uses two function evaluations. Run it on every pair in the table with a step of 0.001.
+2. **Check the estimates.** Get symbolic derivatives with SymPy and compare them with your estimates at the same inputs.
+3. **Change the step size.** For $w^2$ at 3 and $1/w$ at 0.1, try steps from $10^{-1}$ to $10^{-16}$. Plot absolute error and describe the range where your estimator is most accurate.
 
 ## Done when
 
-- [ ] You have an executable estimator, a symbolic reference independent of that estimator, and an error plot that shows where the numerical estimate becomes unreliable.
+- You can show a numerical and symbolic result for every test and use the graph to justify a range of step sizes.

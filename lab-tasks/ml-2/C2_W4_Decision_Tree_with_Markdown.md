@@ -1,10 +1,10 @@
-# Implement a decision tree from first principles
+# Build a decision tree from scratch
 
-Build and test a depth-limited binary classifier that can trace every decision back to its training rows.
+Train a depth-limited tree and trace its decisions back to the observations in each node.
 
 ## Setup
 
-Use NumPy in a new script or notebook. The observations are a toy mushroom dataset. Each row has three binary indicators and a binary class label.
+Use NumPy and this toy dataset.
 
 | Row | Brown cap | Tapering stalk | Solitary | Edible |
 | ---: | ---: | ---: | ---: | ---: |
@@ -21,19 +21,10 @@ Use NumPy in a new script or notebook. The observations are a toy mushroom datas
 
 ## Tasks
 
-### Build the split operations
-
-- [ ] Implement binary entropy in bits from a label vector. Specify how you handle an empty vector and test pure, balanced, and imbalanced inputs.
-- [ ] Implement a split operation that takes the feature matrix, a subset of row indices, and a feature index. It must return the original indices assigned to each child, with feature value 1 going left.
-- [ ] Implement information gain from the parent labels and the child partition. Test it on a perfect split, a constant feature, and a split with no change in class proportions. Build a selector that returns the feature with the highest positive gain or a sentinel if no such split exists. Declare a tie rule.
-
-### Grow and exercise the classifier
-
-- [ ] Recursively train a depth-limited tree on the dataset. Record the chosen feature and class counts at each internal node, and a class prediction at each leaf. Define when to stop, including purity, depth, and lack of a useful split.
-- [ ] Draw the depth-two tree and walk at least two examples through their paths by hand. Implement prediction and confirm your hand traces.
-- [ ] Compare trees of depths 0, 1, and 2 and report their predictions and error counts. Test a noncontiguous node subset, a no-gain fixture, and a hypothetical observation for every feature combination.
+1. **Build the split operations.** Write functions for binary entropy, splitting original row indices by feature, and measuring information gain. Check them with a pure label vector, a constant feature, and a useful split.
+2. **Grow the tree.** Select the highest-gain feature in each node. Define how you handle ties and stop at a pure node, a depth limit, or a node with no positive gain. Train a depth-two tree and draw it with counts at each node.
+3. **Use the tree.** Implement prediction and check it by walking two examples through the drawing. Compare results at maximum depths 0, 1, and 2.
 
 ## Done when
 
-- [ ] Your implementation passes the independent tests and every training row lands in exactly one leaf.
-- [ ] You can explain a prediction from its path through the learned tree and justify each split from recorded gains.
+- Your implementation's split tests pass and every training example reaches exactly one leaf.

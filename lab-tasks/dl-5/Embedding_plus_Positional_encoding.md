@@ -1,31 +1,17 @@
-# See how word meaning and position compete
+# Plot how position changes a word vector
 
-Use the same vocabulary in two different orders. Visualize the difference between word identity, position, and a combined representation, then measure what survives each change of scale.
+Compare the same words in different orders to see how adding position changes their representation.
 
 ## Setup
 
-- Read the 100-dimensional vectors in `Deep Learning Specialization/exercise/Course 5 - Sequence Models/Week 4 - Transformer Network/bonus/Transformer Preprocessing/glove/glove.6B.100d.txt`. Use NumPy, a PCA implementation, and a plotting library.
-- Start with `piano violin guitar winter spring summer river ocean lake` and `lake piano spring river guitar winter violin summer ocean`. Add a shorter variant with one repeated token. Reserve padding and define what your pipeline does with an unknown word.
+Use NumPy, PCA, and a plotting library. The 100-dimensional vectors are in `Deep Learning Specialization/exercise/Course 5 - Sequence Models/Week 4 - Transformer Network/bonus/Transformer Preprocessing/glove/glove.6B.100d.txt`. Compare `piano violin guitar winter spring summer river ocean lake` with `lake piano spring river guitar winter violin summer ocean`.
 
 ## Tasks
 
-### Visualize absolute and relative position
-
-- [ ] Build a sinusoidal positional encoder for 100 positions and 100 features. Plot its values as a heatmap and compare the variation of selected channels across positions.
-- [ ] Measure vector norms and compare positions using both Pearson correlation and Euclidean distance. Plot the two square matrices with matching axes and check their diagonals and symmetries.
-- [ ] For gaps of 1, 5, and 25, measure distances at every valid starting position. Report the observed variation at fixed gap and whether distance grows monotonically as the gap changes.
-
-### Separate meaning from order
-
-- [ ] Tokenize, pad, and embed your two permutations with a frozen 100-dimensional lookup. Confirm that each shared token's vector matches across sentences before any position information is applied. Check the output shape and visualize sequence positions separately from padding.
-- [ ] Fit a two-dimensional PCA projection on the unpadded token vectors. Plot both sequences with point labels and traversal order, using the same axes, and identify groups that remain close across the two permutations.
-
-### Combine and compare
-
-- [ ] Create additive combined embeddings at semantic-to-position weights 1:1, 10:1, and 1:10. Compare both permutations at each ratio on a shared projection. Report the projection's explained variance.
-- [ ] Quantify the effect in the original 100-dimensional space. Compare same-word distances across positions, distances for consecutive different words, and nearest-neighbor changes as you vary the ratio. Include the repeated-token example in that comparison and explain any mismatch between the plot and the distances.
+1. **Plot position alone.** Generate sinusoidal encodings for 100 positions with 100 features. Plot pairwise correlation and Euclidean distance, and compare distances for pairs separated by the same gap.
+2. **Plot the word vectors.** Embed both word sequences with GloVe and plot them with a shared two-dimensional PCA projection. Label the words and check whether a shared word appears at the same point in both sequences.
+3. **Combine word and position.** Add positional and word vectors using semantic-to-position weights of 1:1, 10:1, and 1:10. Compare the plots on shared axes and check in the original vector space how far one shared word moves when its position changes.
 
 ## Done when
 
-- [ ] You have position, correlation, and distance plots plus paired semantic-only and combined embedding views.
-- [ ] You can justify with measurements a weight setting where position is visible while related words stay near each other more often than in your position-heavy run.
+- Your plots and one distance measurement show how changing the weights affects the representation.

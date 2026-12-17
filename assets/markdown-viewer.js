@@ -72,6 +72,16 @@ function createMarkdownViewer(dialog, request) {
       }
       if (image) {
         node.src = localRoute('markdown-file', entry.file, path);
+        if (dialog.hasAttribute('data-task-sheet') && !node.closest('a')) {
+          const figure = document.createElement('a');
+          figure.className = 'task-figure';
+          figure.href = node.src;
+          figure.target = '_blank';
+          figure.rel = 'noopener noreferrer';
+          figure.title = 'Open figure at full size';
+          node.replaceWith(figure);
+          figure.append(node);
+        }
       } else if (/\.(?:md|markdown)$/i.test(path)) {
         node.href = localRoute('markdown-file', entry.file, path) + url.hash;
         node.addEventListener('click', event => {

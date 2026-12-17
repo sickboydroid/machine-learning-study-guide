@@ -747,11 +747,15 @@ a.progress-course-link:hover { background: var(--soft); color: var(--accent); }
 [data-task-sheet] .markdown-body h3 { font-size: 1.06rem; }
 [data-task-sheet] .markdown-body th { background: var(--soft); }
 [data-task-sheet] .markdown-body li + li { margin-top: .55rem; }
-[data-task-sheet] .markdown-body .contains-task-list { padding-inline-start: 0; }
-[data-task-sheet] .markdown-body .task-list-item { position: relative; padding-inline-start: 1.6em; }
-[data-task-sheet] .markdown-body .task-list-item-checkbox {
-  position: absolute; inset-inline-start: .15em; top: .45em; margin: 0;
+[data-task-sheet] .markdown-body > ol { padding-inline-start: 1.5rem; }
+[data-task-sheet] .markdown-body > ol > li::marker { color: var(--accent); font-weight: 700; }
+.task-figure {
+  display: block; width: fit-content; max-width: 100%; margin: 1rem auto; border-radius: 10px;
 }
+.task-figure img {
+  display: block; border: 1px solid var(--line); border-radius: inherit;
+}
+.task-figure:hover img { border-color: var(--accent); }
 
 /* Give each theme a distinct treatment beyond its palette. */
 :root:not([data-theme]) .weekhead,

@@ -536,6 +536,12 @@ class HTTPTests(unittest.TestCase):
                 self.assertIn("## Tasks", source)
                 related = urlencode({"path": "../ml_learning_path.py"})
                 self.assertEqual(self.request(f"markdown-file/{link['file']}?{related}")[0], 404)
+                if title == "ReLU activation":
+                    self.assertIn("../figures/ml-relu-calibration.png", source)
+                    figure = urlencode({"path": "figures/ml-relu-calibration.png"})
+                    status, headers, data = self.request(f"markdown-file/{link['file']}?{figure}")
+                    self.assertEqual((status, headers["Content-Type"]), (200, "image/png"))
+                    self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
 
     @unittest.skipIf(guide.WINDOWS, "Tests the Linux desktop association")
     def test_markdown_opens_in_obsidian_by_default(self):

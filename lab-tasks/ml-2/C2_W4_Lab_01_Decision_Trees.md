@@ -1,10 +1,10 @@
-# Explain a tree's first decision
+# Explain a decision tree's first split
 
-Use ten labeled animal observations to calculate and visualize the tradeoff behind three possible decision-tree splits.
+Use ten animal observations to find which feature makes the most informative first split.
 
 ## Setup
 
-Work with zero-based row indices. Use these binary indicators and labels, where 1 in the final column means cat.
+Use NumPy and Matplotlib. Indicator value 1 means the feature is present. A label of 1 means cat.
 
 | Row | Pointy ears | Round face | Whiskers | Cat |
 | ---: | ---: | ---: | ---: | ---: |
@@ -21,19 +21,10 @@ Work with zero-based row indices. Use these binary indicators and labels, where 
 
 ## Tasks
 
-### Measure uncertainty
-
-- [ ] Implement binary entropy in bits from a class proportion. Evaluate it at both endpoints and midway, then plot it across the full interval. Explain how class balance relates to the curve.
-- [ ] Write a function that divides selected row indices into two groups from one feature, with indicator 1 going left. For each root split, list the child indices, sample counts, positive-class fractions, and entropies.
-- [ ] Compute the sample-weighted child entropy and resulting information gain for each feature. Show one calculation by hand and compare against your code.
-
-### Follow the consequences
-
-- [ ] Draw the root and both children for the highest-gain feature. Repeat the split analysis on each mixed child and extend the diagram by one level where there is positive gain.
-- [ ] Flip the label of one row of your choice and recompute the root gains. Report whether the chosen split changes and why.
-- [ ] Document what stops growth at pure nodes, at a depth limit, and when all available splits have insufficient gain.
+1. **Plot uncertainty.** Implement binary entropy in bits and plot it from a positive-class share of zero through one.
+2. **Compare the possible splits.** For each feature, put rows with value 1 in the left child and value 0 in the right child. Report the row counts, child entropies, and information gain.
+3. **Draw the tree.** Use the feature with the highest gain at the root. Draw one more level where a useful split exists and mark why each remaining branch stops.
 
 ## Done when
 
-- [ ] Each split accounts for all the parent rows exactly once and your diagram has class counts and gain annotations.
-- [ ] You can trace the selected root to a numerical comparison of the three candidates and explain its response to the changed label.
+- Every parent row appears in exactly one child, and each split in your diagram is backed by its measured gain.

@@ -1,33 +1,24 @@
-# Decide which server measurements warrant an alert
+# Find unusual server measurements
 
-Fit an unsupervised density model and choose when to flag unusual server behavior using labeled validation observations.
+Fit a model of normal server behavior and use labeled examples to decide when it should raise an alert.
 
 ## Setup
 
-Use NumPy and Matplotlib. Load the arrays from `Machine Learning Specialization/exercise/Course 3 - Unsupervised Learning, Recommenders, Reinforcement Learning/Week 1/Week 1 Programming Assignment/Anomaly Detection Programming Assignment/data/`.
+Use NumPy and Matplotlib. Work in `Machine Learning Specialization/exercise/Course 3 - Unsupervised Learning, Recommenders, Reinforcement Learning/Week 1/Week 1 Programming Assignment/Anomaly Detection Programming Assignment/data/`.
 
-| Part | Training observations | Validation observations | Validation labels |
+| Data | Unlabeled training | Validation | Validation labels |
 | --- | --- | --- | --- |
-| 1, throughput and latency | `X_part1.npy` | `X_val_part1.npy` | `y_val_part1.npy` |
-| 2, eleven measurements | `X_part2.npy` | `X_val_part2.npy` | `y_val_part2.npy` |
+| Throughput and latency | `X_part1.npy` | `X_val_part1.npy` | `y_val_part1.npy` |
+| Eleven measurements | `X_part2.npy` | `X_val_part2.npy` | `y_val_part2.npy` |
 
-Label 1 denotes an anomaly. The training observations have no labels.
+Label 1 means anomaly.
 
 ## Tasks
 
-### Fit and verify a density model
-
-- [ ] Inspect shapes and feature distributions. Plot the two-feature training data with throughput (Mb/s) and latency (ms) on the axes.
-- [ ] Implement an independent Gaussian model per column. Return a mean and maximum-likelihood variance vector from the training matrix, and one joint density score per observation. Check the parameter estimates on a hand-built fixture and verify that scoring low-density or constant-column cases follows your documented behavior.
-- [ ] Overlay fitted density contours on the two-feature scatter plot. Explain where the model assigns low scores by referring to the observed points and contours.
-
-### Turn a score into an alert
-
-- [ ] Implement a routine that accepts validation labels and scores and returns the threshold and best validation F1. Define the comparison direction, tie policy, and behavior if a threshold predicts no positives. Verify with manual counts on a small fixture.
-- [ ] Apply the chosen threshold to the two-feature training observations and mark the flagged points. Record validation precision, recall, F1, and training alert count. Compare the selected setting to two alternatives with different alert volumes.
-- [ ] Repeat the entire fit and threshold selection on the eleven-feature arrays. Compare density scoring with log-density scoring and verify the alert decisions agree when the scores and thresholds are on corresponding scales.
+1. **Give each point a score.** Fit a Gaussian distribution to each of the two training features. Combine them into one density score per point and plot the score as contours over the training data.
+2. **Choose the alert threshold.** Write a function that picks the density cutoff with the best validation F1. Test it on a few hand-checked labels and scores, then mark the flagged points on your training plot.
+3. **Repeat with more features.** Fit and score the eleven-feature data and pick its threshold separately. Compare the two runs' validation F1 and the number of unlabeled training rows flagged.
 
 ## Done when
 
-- [ ] You have separate thresholds and validation metrics for the two models, and the eleven-feature run produces usable scores throughout.
-- [ ] Your results distinguish validation performance from how many unlabeled training records are flagged.
+- Each dataset has a fitted model and a cutoff chosen using its own validation labels.

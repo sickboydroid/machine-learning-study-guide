@@ -1,27 +1,19 @@
-# Trace a four-class decision map through two layers
+# See how a classifier redraws the data
 
-Train a small classifier and explain how its first layer changes the geometry seen by its output layer.
+Train a four-class model and look at the same points before and after its hidden layer.
 
 ## Setup
 
-Use NumPy, scikit-learn, TensorFlow, and Matplotlib. Draw 100 two-dimensional samples from Gaussian blobs centered at (−5, 2), (−2, −2), (1, 2), and (5, −2), with standard deviation 1 and seed 30. Use integer labels 0–3 and hold back a stratified subset of points for evaluation.
+Use NumPy, scikit-learn, TensorFlow, and Matplotlib. Generate 100 points with Gaussian centers at (−5, 2), (−2, −2), (1, 2), and (5, −2), standard deviation 1, and seed 30. Use integer labels and keep a stratified evaluation split.
+
+![The two input features plotted for 100 examples, colored by their four class labels.](../figures/ml-four-blobs.png)
 
 ## Tasks
 
-### Draw the classifier's regions
-
-- [ ] Plot the labeled examples and cluster centers. Record the input shape, label shape, and class counts.
-- [ ] Train a model with two ReLU hidden units and four linear output units, using a sparse categorical loss that consumes logits. Fit it with Adam and report your training settings.
-- [ ] Assign each point on a dense two-dimensional grid a predicted class. Plot the resulting decision regions with the observed examples overlaid. Mark and inspect any evaluation errors.
-
-### Inspect the learned features
-
-- [ ] Extract both layers' weights and biases. For each hidden neuron, plot its preactivation zero line and show how values vary on either side after activation.
-- [ ] Plot the same labeled data in the two-coordinate hidden representation. Plot the output-layer decision regions in this transformed space and compare them with the original input-space regions.
-- [ ] Independently reproduce the predictions for a batch using the learned parameters. Compare hidden vectors, output logits, and winning classes against the TensorFlow model.
-- [ ] Train a second run with a linear hidden layer under the same data split. Compare the shape of the input-space regions and the kinds of errors that remain.
+1. **Train the classifier.** Use two ReLU hidden units and four linear outputs with categorical loss configured for logits. Look at the class counts and check the model's held-out predictions.
+2. **Draw the decision regions.** Color each position by the model's predicted class on a grid. Make one plot in the original input space and another in the two-dimensional hidden space, with labeled examples overlaid.
+3. **Trace a prediction.** Use the trained weights and biases to reproduce the hidden values and output scores for a small batch. Check them against TensorFlow and explain how one point moves between the two plots.
 
 ## Done when
 
-- [ ] Your figures show the original data, the first layer's response, and the decisions in both coordinate spaces.
-- [ ] The independent forward pass agrees with the model within a stated tolerance, and your write-up explains a prediction using the two learned hidden coordinates.
+- Your two plots show the same examples in different coordinates, and your forward calculations agree with the model.

@@ -1,25 +1,17 @@
-# Catch a bug in your backpropagation
+# Catch a bug in backpropagation
 
-Build a numerical checker and ask it to pinpoint a deliberately broken gradient in a small network.
+Build a checker that can tell you which parameter has a wrong gradient.
 
 ## Setup
 
-Use NumPy and float64. Start with a scalar forward operation that multiplies input 3 by parameter 4. For the network check, use two features and four examples with columns `(1, 2)`, `(-1, 3)`, `(2, -2)`, `(0, -1)` and labels `[1, 0, 1, 0]`. Use a network of widths `[2, 5, 3, 1]` with ReLU hidden layers and a sigmoid output. Choose reproducible initial parameters.
+Use NumPy and float64. Use input 3 and parameter 4 for a scalar multiplication test. For the network, use a `[2, 5, 3, 1]` classifier with ReLU hidden layers and a sigmoid output. The four input columns are `(1, 2)`, `(-1, 3)`, `(2, -2)`, `(0, -1)` with labels `[1, 0, 1, 0]`.
 
 ## Tasks
 
-### Calibrate a scalar checker
-
-- [ ] Implement the scalar operation and its analytic derivative with respect to the parameter. Independently estimate the derivative from nearby parameter values.
-- [ ] Return a documented relative disagreement score. Try several perturbation sizes and plot the score. Include a zero-gradient case and define how your checker treats two zero gradients.
-
-### Audit the whole network
-
-- [ ] Implement a reversible representation that packs weights and biases into a flat vector. Pack gradients in the matching order. Confirm a round trip preserves every original value and shape.
-- [ ] Compute an independent estimate for every parameter derivative of the network's mean binary cross-entropy. Report both a global disagreement score and the location of the largest per-parameter discrepancies, using layer and parameter names.
-- [ ] Run the check on an interior point where no ReLU changes branch during a perturbation. Then create a case that crosses a ReLU boundary and describe how it affects your interpretation.
-- [ ] Inject a bug such as a flipped sign in one layer's bias gradient. Demonstrate that your checker detects and localizes it. After correcting the bug, verify the check passes and that the original parameters never changed during the check.
+1. **Check one derivative.** Compare the scalar analytic derivative to a numerical derivative. Try several perturbation sizes and inspect how the disagreement changes.
+2. **Check the network.** Flatten weights and biases into one reversible representation and match each gradient to its parameter. Compare every backward gradient against a numerical estimate on a batch where no ReLU switches branch during the check.
+3. **Break it on purpose.** Flip one bias gradient's sign. Make the checker identify that parameter, then fix it and rerun the check.
 
 ## Done when
 
-- [ ] Your report shows a scalar calibration, a passing network check, a clear failure for the injected bug, and how you distinguished a nondifferentiable case from a backward-pass error.
+- Your scalar and network checks pass for correct gradients, fail for the injected bug, and leave the original parameters intact.

@@ -1,10 +1,10 @@
-# Build a piecewise calibration curve with ReLU
+# Fit a sensor curve with ReLU
 
-Use a three-unit network to reproduce a sensor's piecewise response, then establish what changes when the hidden activation changes.
+Build a small network that follows a sensor's changing calibration curve.
 
 ## Setup
 
-Use NumPy and Matplotlib in a new notebook or script. Build a target by connecting these calibration points with straight lines.
+Use NumPy and Matplotlib. Connect these points with straight lines to define the target on 0–3.
 
 | Input | Target |
 | ---: | ---: |
@@ -13,22 +13,14 @@ Use NumPy and Matplotlib in a new notebook or script. Build a target by connecti
 | 2 | 1 |
 | 3 | 4 |
 
-Use a dense grid on the interval from 0 to 3 that includes both interior calibration points.
+![The target calibration curve drops from (0, 2) to (1, 0), then rises through (2, 1) to (3, 4).](../figures/ml-relu-calibration.png)
 
 ## Tasks
 
-### Compare activation responses
-
-- [ ] Evaluate linear, sigmoid, and ReLU activations on the same grid of preactivation values from −6 to 6. Plot the three curves with shared axes and annotate their behavior at zero and at both ends of the range.
-- [ ] Implement a network with one scalar input, three ReLU hidden units, and a fixed linear output that sums the hidden outputs. Choose all three weights and biases to reproduce the full calibration curve.
-- [ ] Plot the target and network output together. For each hidden unit, plot its preactivation and activation against the input. Identify where each unit changes the slope of the output.
-
-### Compare what the network can express
-
-- [ ] Replace the hidden activations with linear functions and find the best fit for that network. Compare the maximum absolute error and residual pattern against the ReLU fit.
-- [ ] Change one learned bias while keeping all other weights and biases fixed. Measure which interval breaks move and explain the result from the unit traces.
+1. **Compare activations.** Plot linear, sigmoid, and ReLU on the same axes from −6 to 6. Describe what happens on either side of zero.
+2. **Match the curve.** Use one input, three ReLU units, and an output that sums their activations. Choose the weights and biases so the network follows the calibration curve, then plot the target and predictions together.
+3. **See what each unit contributes.** Plot the three hidden outputs and compare the network's fit with the best straight-line fit. Explain which parts of the curve the straight line misses.
 
 ## Done when
 
-- [ ] The ReLU model matches the target to within 0.000001 across the full grid, including points between the calibration inputs.
-- [ ] Your plots and residual comparison explain why changing hidden activations changes which shapes the model can represent.
+- Your ReLU curve matches the target within 0.000001 on a fine grid that includes all four given points.

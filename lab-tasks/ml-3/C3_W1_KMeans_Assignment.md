@@ -1,27 +1,23 @@
-# Find clusters and compress a photograph
+# Compress a photo with K-means
 
-Write K-means from scratch and use it to replace a photograph's pixel colors with a compact palette.
+Write K-means from scratch and make a smaller color palette for a photo.
 
 ## Setup
 
-Use NumPy and a plotting or image library. In `Machine Learning Specialization/exercise/Course 3 - Unsupervised Learning, Recommenders, Reinforcement Learning/Week 1/Week 1 Programming Assignment/k-means/`, load `data/ex7_X.npy` and `bird_small.png`. Use the NPY array as two-dimensional observations and the PNG as three-channel RGB data. Record the loaded shapes and pixel value range.
+Use NumPy and Matplotlib. Load `data/ex7_X.npy` and `bird_small.png` from `Machine Learning Specialization/exercise/Course 3 - Unsupervised Learning, Recommenders, Reinforcement Learning/Week 1/Week 1 Programming Assignment/k-means/`. For the point data, start with centers (3, 3), (6, 2), and (8, 5).
+
+![Two-dimensional input points with the three initial centers marked at (3, 3), (6, 2), and (8, 5).](../figures/ml-kmeans-start.png)
 
 ## Tasks
 
-### Verify the clustering operations
-
-- [ ] Write a routine that takes an observations matrix and a centroid matrix and returns one nearest centroid index per observation using Euclidean distance. Define how ties are handled and test with a small hand-built fixture.
-- [ ] Write a routine that takes observations, cluster indices, and a cluster count and returns the centers of the assigned observations. Specify and test how your program handles a cluster with no members.
-- [ ] Run K-means on the two-dimensional data with initial centroids (3, 3), (6, 2), and (8, 5). Track the objective as total squared distance to the assigned centroids. Plot the labeled observations and the centroid paths, including the original and final positions.
-- [ ] Repeat from at least five random initializations drawn from distinct observation indices. Compare converged objective and assignments. Check that returned labels match the final centroids, including when the iteration cap is reached.
-
-### Build the image palette
-
-- [ ] Cluster RGB pixels into palettes of 4, 16, and 32 colors. Reconstruct images with the original dimensions and compare them on a shared display with the original.
-- [ ] For each palette, report reconstruction error and the theoretical packed size including palette storage. Use 8 bits for each RGB channel and a fixed-width integer index per pixel. Explain the difference between this calculation and a saved PNG file size.
-- [ ] Pick a palette under an explicit storage budget and identify two visual differences it introduces.
+1. **Write the clustering operations.** Return one closest center per point, then calculate each center from its assigned points. Test both operations on a small example and define how you handle an empty cluster.
+2. **Cluster the point data.** Run your implementation from the given centers and from several random starts. Plot where the centers move and compare the final total squared distances.
+3. **Build color palettes.** Treat each RGB pixel as an observation and reconstruct the photo with 4, 16, and 32 colors. Show the versions side by side and compare their reconstruction error and theoretical packed size, including each palette.
 
 ## Done when
 
-- [ ] Your independent implementation passes the assignment and update fixtures and produces a reproducible objective trace.
-- [ ] Your palette-size comparison shows what image quality you gain for the additional storage.
+- Your implementation passes the small tests and the image comparison shows the cost in size and quality of each palette.
+
+## Optional challenge
+
+Add five points far beyond the right edge of the two-dimensional input plot. Run K-means from the original starting centers and redraw their paths. Which center changes the most?
