@@ -605,6 +605,14 @@ function action(link, title, primary = false, step) {
   if (link.action === 'external') return anchor(link.label, link.url, false);
   const opening = open => button(link.label, event => whileOpening(event.currentTarget, open), primary ? 'primary' : '');
   if (link.action === 'play') return opening(() => play(link, title, step));
+  if (link.action === 'tasks') {
+    const tasks = opening(() => previewMarkdown(link.file, title, {taskSheet:true}));
+    tasks.classList.add('task-sheet-button');
+    tasks.title = 'Open tasks for ' + title;
+    tasks.setAttribute('aria-label', 'Tasks for ' + title);
+    tasks.setAttribute('aria-haspopup', 'dialog');
+    return tasks;
+  }
   if (link.markdown && link.action !== 'view') return opening(() => {
     recordVisit(link.visitKey);
     return previewMarkdown(link.file, title);
@@ -635,12 +643,16 @@ function actions(links, title, compact = false, step) {
     wrapper.append(...links.map(link => action(link, title, false, step)));
     return wrapper;
   }
-  const [first, ...remaining] = links;
-  const main = action(first.file !== undefined && first.action !== 'browse' ? {...first, label:'Open'} : first,
-                      title, true, step);
-  main.title = first.action === 'play' ? 'Play in the guide' : first.label;
-  wrapper.append(main);
-  if (first.file === undefined || first.action === 'browse') return wrapper;
+  const taskSheet = links.find(link => link.action === 'tasks');
+  const [first, ...remaining] = links.filter(link => link.action !== 'tasks');
+  if (first) {
+    const main = action(first.file !== undefined && first.action !== 'browse' ? {...first, label:'Open'} : first,
+                        title, true, step);
+    main.title = first.action === 'play' ? 'Play in the guide' : first.label;
+    wrapper.append(main);
+  }
+  if (taskSheet) wrapper.append(action(taskSheet, title));
+  if (!first || first.file === undefined || first.action === 'browse') return wrapper;
   const more = el('details', undefined, 'file-actions');
   const summary = el('summary', '⋯');
   summary.setAttribute('aria-label', 'More file actions');

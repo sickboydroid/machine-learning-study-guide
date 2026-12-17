@@ -112,7 +112,7 @@ function createMarkdownViewer(dialog, request) {
       if (controller.signal.aborted) return;
       const fragment = renderer.render(data.source);
       prepare(fragment, entry, data.relative);
-      title.textContent = data.name;
+      title.textContent = dialog.hasAttribute('data-task-sheet') ? 'Lab tasks' : data.name;
       body.replaceChildren(fragment);
       body.scrollTop = entry.scroll ?? 0;
       if (entry.hash && entry.scroll === undefined) scrollToSection(entry.hash);
@@ -148,8 +148,9 @@ function createMarkdownViewer(dialog, request) {
     source = undefined;
     body.replaceChildren();
   });
-  return (file, name) => {
+  return (file, name, {taskSheet = false} = {}) => {
     navigation = [];
+    dialog.toggleAttribute('data-task-sheet', taskSheet);
     if (!dialog.open) dialog.showModal();
     return load({file, name});
   };

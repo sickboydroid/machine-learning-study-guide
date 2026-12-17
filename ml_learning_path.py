@@ -26,6 +26,7 @@ from guide_progress import completion_history
 import guide_support as legacy
 
 HERE = Path(__file__).resolve().parent
+LAB_TASKS_DIR = HERE / "lab-tasks"
 APP_ID = "ml-learning-path"
 ML_DIR = "Machine Learning Specialization"
 DL_DIR = "Deep Learning Specialization"
@@ -236,6 +237,8 @@ class Library:
                 link["markdown"] = True
                 if action == "view":
                     link["action"] = "open"
+            if action == "tasks":
+                return link
             if location.suffix.lower() == ".ipynb" and action in {"view", "open"}:
                 link.update(label="Open", action="open")
             file_key = hashlib.sha256(f"{root.name}/{relative}".encode()).hexdigest()[:24]
@@ -245,6 +248,12 @@ class Library:
                 self.video_keys.add(file_key)
                 link["resumeKey"] = file_key
         return link
+
+    def task_sheet(self, course, notebook):
+        if notebook is None or notebook.suffix.lower() != ".ipynb":
+            return None
+        return self.link(LAB_TASKS_DIR, LAB_TASKS_DIR / course / notebook.with_suffix(".md").name,
+                         "Tasks", "tasks")
 
     def path(self, index):
         if not 0 <= index < len(self.files):
@@ -370,11 +379,11 @@ class Library:
                             links += [self.link(root, path, "Open notebook", "open")]
                         elif row["kind"] == "online":
                             lab_parts = ML_OPTIONAL_LABS.get(row["title"])
-                            notebook = exercise_dir.joinpath("labs", *lab_parts) if lab_parts else None
-                            copied = self.link(root, notebook, "Open notebook", "open")
+                            path = exercise_dir.joinpath("labs", *lab_parts) if lab_parts else None
+                            copied = self.link(root, path, "Open notebook", "open")
                             if copied:
                                 kind = "Notebook"
-                                links.extend([copied, self.link(root, notebook.parent, "Lab folder", "browse"),
+                                links.extend([copied, self.link(root, path.parent, "Lab folder", "browse"),
                                               dict(label="Notebook archive ↗", action="external", url=ML_LAB_ARCHIVE)])
                             else:
                                 links.append(dict(label="Open on Coursera", action="external", url=course["url"]))
@@ -386,6 +395,8 @@ class Library:
                             self.legacy_visit_keys[previous_id] = primary["visitKey"]
                             self.legacy_visit_weeks[previous_id] = f"ml-{number}/w{week['number']}"
                         links += [self.link(root, local("folder"), "Lab folder", "browse")]
+                        if row["kind"] in {"lab", "task", "online"}:
+                            links.append(self.task_sheet(f"ml-{number}", path))
                         items.append(study_item(row["title"], kind, links,
                                                 optional=row["optional"], group=group["name"],
                                                 note="Worked example" if row.get("solution") else "",
@@ -436,7 +447,7 @@ class Library:
                 if not resources and exercise:
                     local = next(iter(sorted(exercise.glob(f"Week {week_no} -*"))), None)
                     if local:
-                        items.extend(self.dl_exercises(root, local))
+                        items.extend(self.dl_exercises(root, local, f"dl-{number}"))
                         links.append(self.link(root, local, "Exercise folder", "browse"))
                     slides = lecture_root / "slides" / f"C{number}_W{week_no}.pdf"
                     if slides.is_file():
@@ -447,7 +458,7 @@ class Library:
             self.add(f"dl-{number}", name, "core", description, weeks, root,
                      [self.link(root, exercise, "Exercises and datasets", "browse")], DL_URL)
 
-    def dl_exercises(self, root, folder):
+    def dl_exercises(self, root, folder, course):
         items = []
         for path in visible_files(folder, {".ipynb"}):
             relative = path.relative_to(folder)
@@ -455,8 +466,12 @@ class Library:
                 continue
             bonus = "bonus" in relative.parts
             quiz = "quizzes" in relative.parts
-            items.append(self.notebook(root, path, optional=bonus, group="Bonus notebooks" if bonus else
-                                       ("Quizzes and case studies" if quiz else "Programming assignments")))
+            item = self.notebook(root, path, optional=bonus, group="Bonus notebooks" if bonus else
+                                 ("Quizzes and case studies" if quiz else "Programming assignments"))
+            tasks = self.task_sheet(course, path)
+            if tasks:
+                item["links"].append(tasks)
+            items.append(item)
         quizzes = folder / "quizzes"
         pages = visible_files(quizzes, {".png", ".jpg", ".pdf", ".md"})
         if pages:

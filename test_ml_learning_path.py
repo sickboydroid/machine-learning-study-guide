@@ -74,6 +74,31 @@ class CatalogTests(unittest.TestCase):
         self.assertFalse(any(i["kind"] == "Notebook" for i in items(self.sections["dl-3"])))
         self.assertTrue(all(any(l["label"] == "Lab folder" for l in i["links"]) for i in dl_items if i["kind"] == "Notebook"))
 
+    def test_task_sheets_match_the_in_scope_notebooks(self):
+        counts = Counter()
+        sheets = set()
+        for section_id, section in self.sections.items():
+            for week, unit in enumerate(section["units"], 1):
+                in_scope = (section_id.startswith("dl-") or section_id == "ml-3"
+                            or (section_id == "ml-2" and week >= 2))
+                for item in unit["items"]:
+                    links = [link for link in item["links"] if link["action"] == "tasks"]
+                    has_tasks = in_scope and item["kind"] in {"Notebook", "Assignment"}
+                    with self.subTest(course=section_id, week=week, title=item["title"]):
+                        self.assertEqual(len(links), int(has_tasks))
+                        if not has_tasks:
+                            continue
+                        notebook = self.library.path(item["links"][0]["file"])
+                        self.assertEqual(notebook.suffix, ".ipynb")
+                        sheet = self.library.path(links[0]["file"])
+                        self.assertEqual(sheet.relative_to(guide.LAB_TASKS_DIR),
+                                         Path(section_id) / notebook.with_suffix(".md").name)
+                        self.assertNotIn(sheet, sheets)
+                        sheets.add(sheet)
+                        counts[section_id] += 1
+        self.assertEqual(counts, {"ml-2": 12, "ml-3": 7, "dl-1": 5, "dl-2": 5, "dl-4": 8, "dl-5": 11})
+        self.assertEqual(sheets, set(guide.LAB_TASKS_DIR.glob("*/*.md")))
+
     def test_position_and_video_resume_survive_library_reload(self):
         week = "ml-2/w2"
         item = next(i for i in items(self.sections["ml-2"]) if i["kind"] == "Video")
@@ -492,6 +517,25 @@ class HTTPTests(unittest.TestCase):
         for path in ("../outside.png", str(outside), "escape.png", "hidden.png", ".private/plot.png"):
             with self.subTest(path=path):
                 self.assertEqual(related("markdown-file", path)[0], 404)
+
+    def test_task_sheets_preview_without_installed_ml_labs(self):
+        advanced = next(section for section in self.library.sections if section["id"] == "ml-2")
+        week = advanced["units"][1]
+        for title in ("ReLU activation", "Derivatives lab"):
+            with self.subTest(title=title):
+                item = next(item for item in week["items"] if item["title"] == title)
+                self.assertFalse(any(link["label"] == "Open" for link in item["links"]))
+                link = next(link for link in item["links"] if link["action"] == "tasks")
+                self.assertEqual(link["label"], "Tasks")
+                self.assertTrue(link["markdown"])
+                self.assertNotIn("visitKey", link)
+                status, _, payload = self.request(f"markdown/{link['file']}")
+                self.assertEqual(status, 200)
+                source = json.loads(payload)["source"]
+                self.assertTrue(source.startswith("# "))
+                self.assertIn("## Tasks", source)
+                related = urlencode({"path": "../ml_learning_path.py"})
+                self.assertEqual(self.request(f"markdown-file/{link['file']}?{related}")[0], 404)
 
     @unittest.skipIf(guide.WINDOWS, "Tests the Linux desktop association")
     def test_markdown_opens_in_obsidian_by_default(self):
