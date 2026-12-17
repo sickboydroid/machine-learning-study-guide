@@ -11,15 +11,15 @@ Use NumPy, Matplotlib, scikit-learn, and TensorFlow. Load these headerless files
 | `data_w3_ex1.csv` | First column | Second column, a number |
 | `data_w3_ex2.csv` | First two columns | Third column, a binary label |
 
-Make 60% training, 20% validation, and 20% test splits. For classification, keep a similar mix of the two labels in each split. Fit all preprocessing on training data.
+Use the split shown below for both datasets. For classification, keep a similar mix of the two labels in each split. Fit any scaling on the training data.
 
 ![Use the 60% training split to fit models, the 20% validation split to choose a model, and the 20% test split to score the final choice.](../figures/ml-data-splits.png)
 
 ## Tasks
 
-1. **Choose a curve.** Fit polynomial regressions of degrees 1, 3, and 10. Plot half the mean squared error for training and validation, then choose a degree from the validation results.
-2. **Compare with a neural network.** Fit two neural regressors of different sizes. Use validation error to choose a finalist and compare it with your chosen polynomial on test data.
-3. **Choose a classifier the same way.** Fit a small and a larger neural network, each with one output score. Predict the positive class at probability 0.5 or above. Choose the model with fewer wrong validation labels, then count its wrong test labels.
+1. **Choose a curve.** Include a straight-line baseline and fit polynomial regressions of degrees 2, 3, 6, and 10. Plot half the mean squared error for training and validation. Choose the degree with the lowest validation error.
+2. **Compare with a neural network.** Fit two networks with a single linear output and mean squared error. Try ReLU hidden widths (8) and (25, 15). Choose a network by validation error, then compare it with the chosen polynomial on test data using the same metric.
+3. **Choose a classifier the same way.** Fit the same small and larger network designs on the classification data using binary cross-entropy for logits. Predict class 1 at probability 0.5 or above. Compare the fraction of wrong labels on validation data and report that measure on test data for the winner.
 
 ## Done when
 

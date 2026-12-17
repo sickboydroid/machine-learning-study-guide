@@ -9,8 +9,8 @@ Use NumPy, h5py, Matplotlib, and your implementation from **Build a NumPy networ
 ## Tasks
 
 1. **Build both classifiers.** Use one scaled 12,288-feature column per 64 × 64 RGB photo. Create a trainer for one hidden layer of width 7 and one trainer for arbitrary depth, which you will run with hidden widths 20, 7, and 5. Use ReLU hidden layers and one sigmoid output, and check both trainers give the same first update on the same architecture and parameters.
-2. **Train under the same budget.** Fit both models with the same training and validation split and update budget. Plot their loss histories together.
-3. **Compare the predictions.** Measure test accuracy and parameter count. Show test photos on which the models disagree and compare predictions on one new photo.
+2. **Train under the same budget.** Fit both models on one validation split taken from the training file. Set the same update budget for both models and plot their loss histories together. For a quick run, start with a few hundred updates per model and keep the budget equal if you extend it.
+3. **Compare the predictions.** Measure test accuracy and parameter count. Show test photos on which the models disagree, if any, and compare predictions on one new photo. Use the same resizing and scaling for that photo.
 
 ## Done when
 

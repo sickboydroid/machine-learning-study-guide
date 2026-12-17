@@ -18,8 +18,8 @@ Use NumPy, SymPy, and Matplotlib. Test these functions and input values.
 
 1. **Estimate each slope.** Write a derivative estimator that uses two function evaluations. Run it on every pair in the table with a step of 0.001.
 2. **Check the estimates.** Get symbolic derivatives with SymPy and compare them with your estimates at the same inputs.
-3. **Change the step size.** For $w^2$ at 3 and $1/w$ at 0.1, try steps from $10^{-1}$ to $10^{-16}$. Plot absolute error and describe the range where your estimator is most accurate.
+3. **Change the step size.** For $w^2$ at 3 and $1/w$ at 0.1, try each power of ten from $10^{-1}$ to $10^{-16}$. Plot absolute error and describe the range where your estimator is most accurate.
 
 ## Done when
 
-- You can show a numerical and symbolic result for every test and use the graph to justify a range of step sizes.
+- You report numerical and symbolic values at every listed input and use your error plot to choose a useful range of step sizes.

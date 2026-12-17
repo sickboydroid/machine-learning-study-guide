@@ -4,15 +4,19 @@ Train TensorFlow and PyTorch models to answer a question by selecting a phrase f
 
 ## Setup
 
-Use Transformers 4.x, TensorFlow with compatible `tf-keras`, and PyTorch. In `Deep Learning Specialization/exercise/Course 5 - Sequence Models/Week 4 - Transformer Network/bonus/Question Answering/`, load the bAbI dataset from `data/`, `DistilBertTokenizerFast` from `tokenizer/`, and the QA checkpoints from `model/tensorflow/` and `model/pytorch/`. Use the same train and test examples for both runs.
+Use Transformers 4.x, TensorFlow with compatible `tf-keras`, and PyTorch. Use these local assets under `Deep Learning Specialization/exercise/Course 5 - Sequence Models/Week 4 - Transformer Network/bonus/Question Answering/`.
+
+- `data/` contains the saved bAbI train and test splits.
+- `tokenizer/` contains the files for `DistilBertTokenizerFast`.
+- `model/tensorflow/` and `model/pytorch/` contain the QA checkpoints. For a CPU run, start with the same fixed subset of 128 training stories and 64 test stories in both frameworks.
 
 ![Source sentence and matching token span with New Delhi highlighted as an extractable answer](../figures/span-alignment.png)
 
 ## Tasks
 
-1. **Prepare answer spans.** Turn each story into a context, question, and labeled answer span. Align the character span with the first and last answer tokens. Verify one example with a split word or a repeated answer string.
-2. **Train both models.** Fine-tune `TFDistilBertForQuestionAnswering` with a gradient-tape loop and `DistilBertForQuestionAnswering` with a PyTorch training loop or trainer. Track the start and end losses separately, then report exact answer match on the same test set.
-3. **Ask a new question.** Write a short story and a question whose answer spans multiple words. Compare the two model predictions and check that each returned answer is an exact substring of the story.
+1. **Prepare answer spans.** Separate each story's context, question, and answer. Match the answer to its first and last tokens in the context. Decode a span back to the original text and verify a case with a split word or repeated answer string.
+2. **Train both models.** Fine-tune `TFDistilBertForQuestionAnswering` with a gradient-tape loop and `DistilBertForQuestionAnswering` with a PyTorch training loop or trainer. Track both boundary losses. Report the fraction of test answers where the extracted text exactly matches the reference.
+3. **Ask a new question.** Write a short story and a question with a multiword answer. Check that both predictions point to valid start and end positions in the story, then compare the extracted text with your answer.
 
 ## Done when
 

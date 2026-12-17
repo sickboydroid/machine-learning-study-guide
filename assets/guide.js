@@ -606,7 +606,7 @@ function action(link, title, primary = false, step) {
   const opening = open => button(link.label, event => whileOpening(event.currentTarget, open), primary ? 'primary' : '');
   if (link.action === 'play') return opening(() => play(link, title, step));
   if (link.action === 'tasks') {
-    const tasks = opening(() => previewMarkdown(link.file, title, {taskSheet:true}));
+    const tasks = button(link.label, () => previewMarkdown(link.file, title, {taskSheet:true}));
     tasks.classList.add('task-sheet-button');
     tasks.title = 'Open tasks for ' + title;
     tasks.setAttribute('aria-label', 'Tasks for ' + title);

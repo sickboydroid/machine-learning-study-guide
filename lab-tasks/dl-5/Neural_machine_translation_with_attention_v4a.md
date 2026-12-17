@@ -4,15 +4,18 @@ Train a character-level model to turn a date such as `14 Apr 2008` into `2008-04
 
 ## Setup
 
-Use Keras. Generate 10,000 date-format pairs with a fixed seed from valid dates between 1970 and 2025. Include month names, weekday names, and a numeric format. Split by calendar date so that variant spellings of a test date stay out of training. Use 30 source positions and 10 output positions.
+Use Keras and a fixed seed. Generate pairs from valid dates between 1970 and 2025. Begin with a small batch to test the pipeline, then generate up to 10,000 pairs for training and evaluation.
+
+- Include formats like `14 Apr 2008`, `Mon 14 Apr 2008`, and `14.04.2008`. Keep all spellings of a date in the same split.
+- Pad each source to 30 characters and use ten output characters in `YYYY-MM-DD` format.
 
 ![Blank attention grid with written date characters across the top and output date characters down the side](../figures/date-attention-grid.png)
 
 ## Tasks
 
-1. **Prepare the data.** Build character vocabularies for the source and target. Batch the sequences and decode one example to verify that the input and target describe the same date.
-2. **Build the translator.** Use a bidirectional LSTM encoder, learned additive attention, and an LSTM decoder with explicit initial states. Train it to produce all ten characters, with one source attention distribution per output position. Verify that each distribution sums to one.
-3. **Test a new date.** Measure the fraction of test dates translated exactly. Fill an attention grid like the one above for a test date. Darker cells should show where the model paid more attention. Which input characters matter most when it predicts the month?
+1. **Prepare the data.** Build source and target character vocabularies and mark source padding separately. Decode one example from each format to verify that the source and target describe the same date.
+2. **Build the translator.** Use a bidirectional LSTM encoder, learned additive attention, and an LSTM decoder with explicit initial hidden and cell states. Output ten character distributions. Check that the attention weights over source positions sum to one for each output position before fitting the model.
+3. **Test new dates.** Measure the fraction of dates with every character correct. Fill an attention grid like the one above for one test date. Which input characters get the highest weights when the model predicts the month?
 
 ## Done when
 

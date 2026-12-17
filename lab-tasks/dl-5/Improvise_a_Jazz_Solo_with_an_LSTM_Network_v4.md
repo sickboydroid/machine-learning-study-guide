@@ -10,10 +10,10 @@ Use Keras and music21. The source is `data/original_metheny.mid` in `Deep Learni
 
 ## Tasks
 
-1. **Prepare the melody.** Define tokens for note pitch, duration, and rests. Build 30-event windows with next-event targets and hold out a separate stretch of the recording. Decode one training window to check that the inputs and targets align.
-2. **Train the LSTM.** Use one shared 64-unit LSTM and one shared prediction layer at every time step. Accept explicit initial hidden and cell states. Record next-event accuracy on the held-out windows.
-3. **Play a new sequence.** Reuse the trained weights in a generator that predicts and feeds back 50 events. Save the generated notes as MIDI and listen for one phrase or rhythm that repeats.
+1. **Prepare the melody.** Define tokens for pitch, duration, and rest. If notes overlap in the guitar track, choose and record how you represent them. Hold out the final stretch of the recording before making 30-event windows. Decode one window and its targets to verify that they are one event apart.
+2. **Train the LSTM.** Use a 64-unit LSTM and a prediction layer with weights shared across the time steps. Give the training model separate initial hidden and cell states. Record the fraction of held-out events for which the correct token has the highest score.
+3. **Play a new sequence.** Start from a known event and use the same trained weights to generate 50 events. Each generated choice becomes the next input. Export the result to MIDI and listen for a repeated phrase or rhythm.
 
 ## Done when
 
-- Your generated sequence plays as MIDI and you have a held-out next-event score.
+- You have a playable MIDI file from a 50-event generation and a held-out next-event score.

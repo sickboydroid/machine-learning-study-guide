@@ -1,6 +1,6 @@
 # Find structure in fewer dimensions
 
-Use PCA to draw data with many features and see which patterns survive the projection.
+Use principal component analysis (PCA) to see which patterns remain when you reduce the number of dimensions.
 
 ## Setup
 
@@ -10,9 +10,9 @@ Use NumPy, Pandas, scikit-learn, and Matplotlib. Load `Machine Learning Speciali
 
 ## Tasks
 
-1. **Project six points.** Use PCA with one and two components. Plot the original points and the reconstructed points, then compare reconstruction errors.
-2. **Flatten a 3D dataset.** Draw 150 points uniformly from a unit disk with seed 24. Use the two coordinates as x and y, set z to x plus y, and add independent Gaussian noise with standard deviation 0.03 to each coordinate. Plot the original 3D data and its 2D PCA projection and compare explained variance.
-3. **Explore the wide dataset.** Inspect a sample of feature pairs and summarize strong pairwise correlations. Plot the two- and three-component PCA results and describe any structure visible in those plots.
+1. **Project six points.** Fit PCA with one and two components. Plot the original points and both reconstructions in the original coordinates. Report mean squared reconstruction error for each.
+2. **Flatten a 3D dataset.** Draw 150 points uniformly from a unit disk with seed 24. Use the two coordinates as x and y, set z to x plus y, and add independent Gaussian noise with standard deviation 0.03 to each coordinate. Plot the original 3D data and its 2D PCA projection. Report the fraction of variance retained by the two components.
+3. **Explore the wide dataset.** Plot ten distinct feature pairs from the CSV and count the unique pairs with absolute correlation above 0.5. Plot the two- and three-component PCA results and describe any structure visible in those plots.
 
 ## Done when
 

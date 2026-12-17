@@ -21,8 +21,8 @@ Use NumPy and this toy dataset.
 
 ## Tasks
 
-1. **Build the split operations.** Write functions for binary entropy, splitting original row indices by feature, and measuring information gain. Check them with a pure label vector, a constant feature, and a useful split.
-2. **Grow the tree.** Select the highest-gain feature in each node. Define how you handle ties and stop at a pure node, a depth limit, or a node with no positive gain. Train a depth-two tree and draw it with counts at each node.
+1. **Build the split operations.** Write functions for binary entropy, splitting a node's row indices by one feature, and measuring information gain. A split returns the original row indices for the two children. Check all three functions with a pure node, a constant feature, and a useful split.
+2. **Grow the tree.** Select the highest-gain feature in each node. Define what happens at a tie and how a leaf predicts its class. Stop at a pure node, a depth limit, or a node with no positive gain. Train a depth-two tree and draw it with counts at each node.
 3. **Use the tree.** Implement prediction and check it by walking two examples through the drawing. Compare results at maximum depths 0, 1, and 2.
 
 ## Done when

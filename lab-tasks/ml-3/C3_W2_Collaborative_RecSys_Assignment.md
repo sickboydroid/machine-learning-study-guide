@@ -12,13 +12,13 @@ Use NumPy, Pandas, and TensorFlow. Load files from `Machine Learning Specializat
 | `small_movies_X.csv`, `small_movies_W.csv`, `small_movies_b.csv` | Reference movie vectors, viewer vectors, and viewer biases |
 | `small_movie_list.csv` | Movie row index, title, mean rating, and rating count |
 
-The numeric matrices have no headers.
+The numeric matrices have no headers. In the rating mask, 1 means a rating is present.
 
 ## Tasks
 
-1. **Check the objective.** Implement the collaborative-filtering cost with rating errors on observed entries, viewer biases, and L2 penalties on the movie and viewer vectors. Compare your implementation with a vectorized TensorFlow version on small fixtures and check that masked entries have no effect.
-2. **Fit the model.** Center observed training ratings by each movie's training mean and fit the model with Adam. On held-out observed entries, compare its rating error with the movie-mean baseline.
-3. **Make it personal.** Add a viewer column with ratings for at least eight movies. Refit and rank the top ten titles you left unrated on the original rating scale. Look at how the list compares with popular movies.
+1. **Check the objective.** Predict ratings from the dot product of the movie and viewer vectors plus the viewer bias. Implement the cost using half the sum of squared errors over observed ratings and an L2 penalty of half the regularization strength times the squared norm of the movie and viewer parameters, excluding biases. Compare with a vectorized TensorFlow version and test that editing a masked rating leaves the cost unchanged.
+2. **Fit the model.** Hold back 10% of observed ratings while keeping each evaluated viewer and movie represented in training. Center observed training ratings by each movie's training mean and fit the model with Adam. Compare held-out RMSE with a movie-mean baseline on the original rating scale.
+3. **Make it personal.** Add a viewer column with ratings for at least eight movies. Refit and rank the top ten titles you left unrated on the original rating scale. Compare your personalized list with a list ranked by number of ratings.
 
 ## Done when
 

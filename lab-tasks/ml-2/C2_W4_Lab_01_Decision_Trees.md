@@ -22,7 +22,7 @@ Use NumPy and Matplotlib. Indicator value 1 means the feature is present. A labe
 ## Tasks
 
 1. **Plot uncertainty.** Implement binary entropy in bits and plot it from a positive-class share of zero through one.
-2. **Compare the possible splits.** For each feature, put rows with value 1 in the left child and value 0 in the right child. Report the row counts, child entropies, and information gain.
+2. **Compare the possible splits.** Give each feature one trial at the root. Put rows with value 1 in the left child and value 0 in the right child. Make a table of counts, weighted child entropy, and information gain for the three trials.
 3. **Draw the tree.** Use the feature with the highest gain at the root. Draw one more level where a useful split exists and mark why each remaining branch stops.
 
 ## Done when

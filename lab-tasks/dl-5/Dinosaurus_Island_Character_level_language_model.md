@@ -4,14 +4,14 @@ Train a character-level model that generates new names one letter at a time.
 
 ## Setup
 
-Use NumPy and a fixed seed. Find `dinos.txt` and `shakespeare.txt` in `Deep Learning Specialization/exercise/Course 5 - Sequence Models/Week 1 - Recurrent Neural Networks/labs/W1A2/`.
+Use NumPy for the dinosaur model and a fixed seed. Find `dinos.txt` and `shakespeare.txt` in `Deep Learning Specialization/exercise/Course 5 - Sequence Models/Week 1 - Recurrent Neural Networks/labs/W1A2/`.
 
 ## Tasks
 
-1. **Train on names.** Build a character vocabulary with a newline marking the end of a name. Train a vanilla RNN to predict the next character and implement a single training update with elementwise gradient clipping. Log the loss and verify the clipping limit on a small test.
-2. **Generate names.** Sample from the character probabilities until the model emits a newline or reaches a length limit. Generate names before and after training with the same seed and check how many trained outputs are exact copies of the input names.
-3. **Try continuous text.** Train a character-level LSTM on windows from `shakespeare.txt`. Generate a continuation from a fixed prompt and identify one difference from the dinosaur names.
+1. **Train on names.** Read one name per line. Give each example a start input and use newline as the final target. Implement a vanilla RNN next-character training update in NumPy with elementwise gradient clipping. Test one update and its clipping limit before training on the full list.
+2. **Generate names.** Sample from the character probabilities until the model emits a newline or reaches 50 characters. Generate ten names before and after training with the same seed. Compare the training loss and count the generated names that already occur in the file.
+3. **Try continuous text.** Use Keras if you wish. Train a character-level LSTM on short windows from the first 10,000 characters of `shakespeare.txt`. Generate a continuation from a fixed prompt and compare it with your dinosaur names.
 
 ## Done when
 
-- The model produces a repeatable list of names and you can show a generated text continuation.
+- A fixed seed reproduces your list of names, each sample stops at a newline or 50 characters, and the text model extends a short prompt.
