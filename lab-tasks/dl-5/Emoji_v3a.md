@@ -1,5 +1,7 @@
 # Predict an emoji from a short message
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Compare an average-word model and an LSTM to see how word order changes emoji predictions.
 
 ## Setup

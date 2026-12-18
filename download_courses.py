@@ -6,6 +6,7 @@ from contextlib import closing
 from dataclasses import dataclass
 import gzip
 import hashlib
+import math
 from http.client import HTTPException
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -22,6 +23,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 import zipfile
 
+from download_progress import PROGRESS_FILE, completed_job, message, reporting, set_phase, track_transfer
 from guide_platform import WINDOWS, display_path, library_path, linux_tool_directory, lock_file
 from guide_support import course_sources
 import ml_learning_path as guide
@@ -131,7 +133,7 @@ class HTTPSRedirect(HTTPRedirectHandler):
         return super().redirect_request(request, fp, code, message, headers, newurl)
 
 
-def transfer_with_python(url, partial):
+def transfer_with_python(url, partial, progress):
     opener = build_opener(HTTPSRedirect())
     for attempt in range(4):
         offset = partial.stat().st_size if partial.is_file() else 0
@@ -149,7 +151,10 @@ def transfer_with_python(url, partial):
                     length = response.headers.get("Content-Length")
                     expected = int(length) if length is not None else None
                 with partial.open("ab" if offset else "wb") as output:
-                    shutil.copyfileobj(response, output, 1024 * 1024)
+                    progress.update(offset, expected)
+                    while chunk := response.read(1024 * 1024):
+                        output.write(chunk)
+                        progress.update(output.tell(), expected)
                     if expected is not None and output.tell() != expected:
                         raise OSError("The HTTPS response was incomplete.")
             return
@@ -163,32 +168,67 @@ def transfer_with_python(url, partial):
             sleep(2 ** attempt)
 
 
-def transfer_with_curl(curl, url, partial):
-    command = [
-        curl, "--fail", "--location", "--silent", "--show-error", "--proto", "=https",
-        "--proto-redir", "=https", "--connect-timeout", "20", "--speed-limit", "1024",
-        "--speed-time", "45", "--retry", "3", "--retry-all-errors", "--output", display_path(partial),
-    ]
-    result = subprocess.run([*command, "--continue-at", "-", "--", url], stderr=subprocess.DEVNULL)
-    if result.returncode in {22, 33, 36} and partial.exists() and partial.stat().st_size:
-        # Some servers reject Range or return 416 for a fully transferred partial file.
-        partial.unlink()
-        result = subprocess.run([*command, "--", url], stderr=subprocess.DEVNULL)
-    if result.returncode:
-        raise OSError(f"Transfer failed (curl {result.returncode}). Retry to resume any partial data.")
+def response_size(headers):
+    """Find the total size in curl's last response, including resumed transfers."""
+    blocks = re.split(r"\r?\n\r?\n", headers)
+    for block in reversed(blocks):
+        if not re.match(r"HTTP/\S+ (?:200|206)\b", block):
+            continue
+        match = re.search(r"^Content-Range: bytes \d+-\d+/(\d+)", block, re.M | re.I)
+        if match:
+            return int(match[1])
+        if re.match(r"HTTP/\S+ 200\b", block):
+            match = re.search(r"^Content-Length: (\d+)", block, re.M | re.I)
+            if match:
+                return int(match[1])
+        return None
+    return None
 
 
-def https_file(url, cache, digest=None):
+def transfer_with_curl(curl, url, partial, progress):
+    with TemporaryDirectory(dir=partial.parent) as scratch:
+        headers = Path(scratch) / "headers"
+        command = [curl, "--fail", "--location", "--silent", "--show-error", "--proto", "=https",
+                   "--proto-redir", "=https", "--connect-timeout", "20", "--speed-limit", "1024",
+                   "--speed-time", "45", "--retry", "3", "--retry-all-errors", "--output", display_path(partial),
+                   "--dump-header", display_path(headers)]
+
+        def run(options):
+            headers.unlink(missing_ok=True)
+            with subprocess.Popen([*command, *options, "--", url], stderr=subprocess.DEVNULL) as process:
+                try:
+                    while True:
+                        size = partial.stat().st_size if partial.is_file() else 0
+                        total = response_size(headers.read_text(encoding="latin1")) if headers.is_file() else None
+                        progress.update(size, total)
+                        if process.poll() is not None:
+                            return process.returncode
+                        sleep(.5)
+                except BaseException:
+                    process.terminate()
+                    raise
+
+        result = run(["--continue-at", "-"])
+        if result in {22, 33, 36} and partial.exists() and partial.stat().st_size:
+            # Some servers reject Range or return 416 for a fully transferred partial file.
+            partial.unlink()
+            result = run([])
+        if result:
+            raise OSError(f"Transfer failed (curl {result}). Retry to resume any partial data.")
+
+
+def https_file(url, cache, digest=None, *, label=None):
     if urlsplit(url).scheme != "https":
         raise ValueError("Remote archives must use HTTPS.")
     complete = cache / hashlib.sha256(url.encode()).hexdigest()
     if complete.is_file() and (not digest or sha256(complete) == digest):
         return complete
     partial = complete.with_suffix(".part")
-    if curl := shutil.which("curl"):
-        transfer_with_curl(curl, url, partial)
-    else:
-        transfer_with_python(url, partial)
+    with track_transfer(label or Path(urlsplit(url).path).name or "HTTPS archive") as progress:
+        if curl := shutil.which("curl"):
+            transfer_with_curl(curl, url, partial, progress)
+        else:
+            transfer_with_python(url, partial, progress)
     if digest and sha256(partial) != digest:
         partial.unlink()
         raise ValueError("SHA-256 mismatch. Check that the URL and digest refer to the same archive.")
@@ -212,8 +252,8 @@ def prepare_windows_tools(cache, programs, *, for_notebooks=False):
         destination = cache / "tools" / digest[:12]
         executables = {name: member or f"{name}.exe" for name, member in members.items()}
         if not all(present(destination / relative) for relative in executables.values()):
-            print(f"Setting up {next(iter(members))} for Windows…", flush=True)
-            archive = https_file(url, cache, digest)
+            message(f"Setting up {next(iter(members))} for Windows…")
+            archive = https_file(url, cache, digest, label=next(iter(members)))
             destination.parent.mkdir(parents=True, exist_ok=True)
             with TemporaryDirectory(dir=destination.parent) as scratch:
                 stage = Path(scratch)
@@ -236,8 +276,8 @@ def install_linux_tool(cache, directory, name, url, digest):
     digest_bytes = digest.encode()
     if present(executable) and os.access(executable, os.X_OK) and stamp.is_file() and stamp.read_bytes() == digest_bytes:
         return str(executable)
-    print(f"Setting up {name} for Linux…", flush=True)
-    archive = https_file(url, cache, digest)
+    message(f"Setting up {name} for Linux…")
+    archive = https_file(url, cache, digest, label=name)
     directory.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=directory) as scratch:
         staged = Path(scratch) / name
@@ -407,7 +447,7 @@ def install_public(pkg, cache):
             raise ValueError(f"An existing file is not a PDF: {current}")
     elif (pkg.destination / pkg.marker).exists():
         return
-    archive = https_file(pkg.source, cache)
+    archive = https_file(pkg.source, cache, label=pkg.name)
     pkg.destination.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=cache) as scratch:
         stage = Path(scratch) / "content"
@@ -431,7 +471,7 @@ def import_archive(key, source, checksum, root, cache):
     if not Path(source).drive and urlsplit(source).scheme:
         if not checksum:
             raise ValueError("Supply --sha256 for a remote archive.")
-        archive = https_file(source, cache, checksum)
+        archive = https_file(source, cache, checksum, label=PROGRAMS[key] + " archive")
     else:
         archive = Path(source).expanduser()
         if checksum and sha256(archive) != checksum:
@@ -505,7 +545,7 @@ def install_video(path, sources, root, cache, tools):
             stream_sources.append(url)
             continue
         try:
-            video = https_file(url, cache)
+            video = https_file(url, cache, label=path.name)
             with video.open("rb") as file:
                 header = file.read(8)
             if header[4:] != b"ftyp":
@@ -527,7 +567,9 @@ def install_video(path, sources, root, cache, tools):
     stage.mkdir(parents=True, exist_ok=True)
     command = [downloader, "--ignore-config", "--no-playlist", "--no-overwrites",
                "--ffmpeg-location", str(Path(ffmpeg).parent),
-               "--no-progress", "--socket-timeout", "20", "--retries", "2",
+               "--quiet", "--progress", "--newline", "--progress-delta", "1",
+               "--progress-template", "download:MLP_PROGRESS %(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s",
+               "--socket-timeout", "20", "--retries", "2",
                "--fragment-retries", "2", "--concurrent-fragments", "4",
                "--abort-on-unavailable-fragments", "--merge-output-format", "mp4"]
     if deno := tools.get("deno") or shutil.which("deno"):
@@ -543,19 +585,78 @@ def install_video(path, sources, root, cache, tools):
         formats = [(720, f"{hls}/{http}/{mp4}"), (360, f"{http}/{hls}/{mp4}")]
         for attempt, (resolution, format_spec) in enumerate(formats):
             stem = stage / f"{name}-{attempt}"
-            result = subprocess.run(
-                [*command, "-S", f"vcodec:h264,res:{resolution}", "-f", format_spec,
-                 "-o", f"{display_path(stem)}.%(ext)s", "--", url],
-                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, encoding="utf-8", errors="replace",
-            )
+            args = [*command, "-S", f"vcodec:h264,res:{resolution}", "-f", format_spec,
+                    "-o", f"{display_path(stem)}.%(ext)s", "--", url]
+            with track_transfer(path.name) as progress:
+                with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                      encoding="utf-8", errors="replace") as process:
+                    try:
+                        for line in process.stdout:
+                            if line.startswith("MLP_PROGRESS "):
+                                update_ytdlp_progress(progress, line.removeprefix("MLP_PROGRESS ").strip())
+                            elif line.startswith("ERROR:"):
+                                failures.append(line.strip())
+                        result = process.wait()
+                    except BaseException:
+                        process.terminate()
+                        raise
             video = stem.with_suffix(".mp4")
-            if not result.returncode and present(video):
+            if not result and present(video):
                 publish_file(video, path, root)
                 shutil.rmtree(stage)
                 return
-            failures.extend(line for line in result.stderr.splitlines() if line.startswith("ERROR:"))
     detail = failures[-1] if failures else "yt-dlp produced no MP4"
     raise OSError(detail)
+
+
+def update_ytdlp_progress(progress, line):
+    def number(value):
+        try:
+            result = float(value)
+            return result if math.isfinite(result) and result >= 0 else None
+        except ValueError:
+            return None
+    fields = line.split("|")
+    if len(fields) != 5:
+        return
+    downloaded, total, estimate, speed, eta = map(number, fields)
+    if downloaded is not None:
+        progress.update(downloaded, total or estimate, speed, eta)
+
+
+def aria_size(value):
+    match = re.fullmatch(r"([\d.]+)([KMGT]?i?B)?", value)
+    if not match:
+        return None
+    unit = (match[2] or "B").replace("i", "")
+    return float(match[1]) * 1024 ** ("B", "KB", "MB", "GB", "TB").index(unit)
+
+
+def update_aria_progress(progress, line):
+    match = re.search(r"\[#\w+\s+([\d.]+[KMGT]?i?B?)/([\d.]+[KMGT]?i?B?)", line)
+    speed = re.search(r"DL:([\d.]+[KMGT]?i?B?)", line)
+    if match:
+        done, total = map(aria_size, match.groups())
+        if done is not None:
+            progress.update(done, total, aria_size(speed[1]) if speed else None)
+    elif speed:
+        progress.update(0, speed=aria_size(speed[1]))
+
+
+def run_aria(args, label):
+    with track_transfer(label) as progress:
+        with subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                              encoding="utf-8", errors="replace") as process:
+            try:
+                for line in process.stdout:
+                    if "[#" in line or "DL:" in line:
+                        update_aria_progress(progress, line)
+                    elif line.strip():
+                        message(line.strip())
+                return process.wait()
+            except BaseException:
+                process.terminate()
+                raise
 
 
 def dl_torrent_files(aria, metadata, info_hash, course_folders):
@@ -594,12 +695,12 @@ def install_dl_lectures(root, cache, manifest, tools):
     info_hash = manifest["dl_torrent"]["hash"]
     metadata = cache / (info_hash + ".torrent")
     aria = [command, "--no-conf", f"--dir={display_path(cache)}", f"--dht-file-path={display_path(cache / 'dht.dat')}",
-            "--seed-time=0", "--bt-stop-timeout=90", "--summary-interval=30",
+            "--seed-time=0", "--bt-stop-timeout=90", "--summary-interval=0", "--enable-color=false", "--show-console-readout=true", "--human-readable=false",
             "--console-log-level=warn", "--file-allocation=none", "--auto-file-renaming=false"]
     if not metadata.is_file():
         tracker = "&tr=".join(quote(url, safe="") for url in manifest["dl_torrent"]["trackers"])
         magnet = f"magnet:?xt=urn:btih:{info_hash}&tr={tracker}"
-        if subprocess.run([*aria, "--bt-metadata-only=true", "--bt-save-metadata=true", magnet]).returncode:
+        if run_aria([*aria, "--bt-metadata-only=true", "--bt-save-metadata=true", magnet], "Deep Learning torrent metadata"):
             raise OSError("Could not fetch torrent metadata. Rerun when peers are available.")
     files = dl_torrent_files(aria, metadata, info_hash, folders)
     downloaded = {path: cache / (f"files/{index}" if WINDOWS else path)
@@ -611,7 +712,7 @@ def install_dl_lectures(root, cache, manifest, tools):
     if WINDOWS:
         # aria2's Windows build uses MAX_PATH. Download by file index, then publish the original names.
         aria.extend(f"--index-out={index}=files/{index}" for index, _ in files.values())
-    if subprocess.run([*aria, "--continue=true", "--check-integrity=true", display_path(metadata)]).returncode:
+    if run_aria([*aria, "--continue=true", "--check-integrity=true", display_path(metadata)], "Deep Learning lectures"):
         raise OSError("The torrent is incomplete. Rerun to resume when peers are available.")
     for path, (_, size) in files.items():
         if not downloaded[path].is_file() or downloaded[path].stat().st_size != size:
@@ -625,7 +726,7 @@ def install_dl_lectures(root, cache, manifest, tools):
 def install_data_file(path, url, size, root, cache):
     if present(path):
         return
-    asset = https_file(url, cache)
+    asset = https_file(url, cache, label=path.name)
     if asset.stat().st_size != size:
         asset.unlink()
         raise ValueError(f"Source returned an unexpected file size for {path.name}.")
@@ -652,7 +753,7 @@ def install_dl_data(root, cache, manifest):
         if present(destination / marker) and sum(p.is_file() for p in destination.rglob("*")) >= count:
             continue
         try:
-            archive = https_file(url, cache)
+            archive = https_file(url, cache, label=Path(directory).name)
             with TemporaryDirectory(dir=cache) as scratch:
                 stage = Path(scratch)
                 try:
@@ -667,7 +768,7 @@ def install_dl_data(root, cache, manifest):
                 merge(content, destination)
             archive.unlink()
         except DOWNLOAD_ERRORS as error:
-            print(f"Deep Learning dataset {directory}: {error}", flush=True)
+            message(f"Deep Learning dataset {directory}: {error}")
             errors = True
 
     paths = [(exercise / archive_path(relative), file_id, size)
@@ -690,7 +791,10 @@ def copy_dl_slides(root):
                 publish_file(slide, destination, root)
 
 
-def run_downloads(jobs, *, workers=5, report_success=True):
+def run_downloads(jobs, *, workers=5, report_success=True, phase=None):
+    jobs = list(jobs)
+    if phase is not None:
+        set_phase(phase, len(jobs))
     failed = False
     with ThreadPoolExecutor(max_workers=workers) as pool:
         pending = {pool.submit(action, *args): name for name, action, args in jobs}
@@ -699,11 +803,15 @@ def run_downloads(jobs, *, workers=5, report_success=True):
             try:
                 job.result()
             except DOWNLOAD_ERRORS as error:
-                print(f"{name}: {error}", flush=True)
+                message(f"{name}: {error}")
                 failed = True
+                if phase is not None:
+                    completed_job(True)
             else:
                 if report_success:
-                    print(f"{name}: ready", flush=True)
+                    message(f"{name}: ready")
+                if phase is not None:
+                    completed_job(False)
     return failed
 
 
@@ -712,8 +820,8 @@ def verify(root, programs=PROGRAMS):
                 if entry["key"] in programs]
     for program in coverage:
         state = "ready" if program["ready"] else "partial"
-        print(f"{program['key']:4} {state:7} {program['videos']}/{program['videoTarget']} offline lectures, "
-              f"{program['notebooks']}/{program['notebookTarget']} notebooks")
+        message(f"{program['key']:4} {state:7} {program['videos']}/{program['videoTarget']} offline lectures, "
+                f"{program['notebooks']}/{program['notebookTarget']} notebooks")
     return all(program["ready"] for program in coverage)
 
 
@@ -799,44 +907,49 @@ def download(args, parser, *, for_notebooks=False):
             lock_file(lock)
         except BlockingIOError:
             parser.error("A download is already running for this library.")
-        for key, source in sources.items():
-            try:
-                import_archive(key, source, hashes.get(key, "").lower(), root, cache)
-                print(f"{key}: archive imported", flush=True)
-            except (OSError, ValueError, zipfile.BadZipFile, tarfile.TarError) as error:
-                print(f"{key}: {error}", flush=True)
-                failed = True
-        create_course_folders(root, dict.fromkeys([*programs, *sources]))
-        video_programs = () if args.skip_public or args.skip_videos else programs
-        tools = prepare_windows_tools(cache, video_programs, for_notebooks=for_notebooks) if WINDOWS else {}
-        if not args.skip_public:
-            manifest = course_sources()
-            selected = [root / PROGRAMS[key] for key in programs]
-            failed |= run_downloads((pkg.name, install_public, (pkg, cache))
-                                    for pkg in public_packages(root)
-                                    if any(pkg.destination.is_relative_to(path) for path in selected))
-            extras = []
-            if "ml" in programs:
-                extras.append(("Machine Learning optional labs and slides", install_ml_supplemental, (root, cache, manifest)))
-            if "dl" in programs:
-                extras.extend([("Deep Learning lab data", install_dl_data, (root, cache, manifest)),
-                               ("Deep Learning slides", copy_dl_slides, (root,))])
-            if not args.skip_videos:
-                videos = list(video_jobs(root, manifest, programs))
-                if not WINDOWS:
-                    tools = prepare_linux_tools(
-                        cache, streaming=any(not direct_video(url) for _, urls in videos for url in urls),
-                        torrent="dl" in programs,
-                    )
+        with reporting(cache / PROGRESS_FILE, "Preparing course library") as reporter:
+            for key, source in sources.items():
+                try:
+                    import_archive(key, source, hashes.get(key, "").lower(), root, cache)
+                    message(f"{key}: archive imported")
+                except (OSError, ValueError, zipfile.BadZipFile, tarfile.TarError) as error:
+                    message(f"{key}: {error}")
+                    failed = True
+            create_course_folders(root, dict.fromkeys([*programs, *sources]))
+            video_programs = () if args.skip_public or args.skip_videos else programs
+            set_phase("Preparing download tools")
+            tools = prepare_windows_tools(cache, video_programs, for_notebooks=for_notebooks) if WINDOWS else {}
+            if not args.skip_public:
+                manifest = course_sources()
+                selected = [root / PROGRAMS[key] for key in programs]
+                failed |= run_downloads(((pkg.name, install_public, (pkg, cache))
+                                        for pkg in public_packages(root)
+                                        if any(pkg.destination.is_relative_to(path) for path in selected)),
+                                        phase="Course exercises and slides")
+                extras = []
+                if "ml" in programs:
+                    extras.append(("Machine Learning optional labs and slides", install_ml_supplemental, (root, cache, manifest)))
                 if "dl" in programs:
-                    extras.append(("Deep Learning lectures", install_dl_lectures, (root, cache, manifest, tools)))
-                extras.extend((path.name, install_video, (path, urls, root, cache, tools))
-                              for path, urls in videos)
-            failed |= run_downloads(extras)
-    ready = verify(root, programs)
-    if failed:
-        return 1
-    return 0 if ready or args.skip_public or args.skip_videos else 2
+                    extras.extend([("Deep Learning lab data", install_dl_data, (root, cache, manifest)),
+                                   ("Deep Learning slides", copy_dl_slides, (root,))])
+                if not args.skip_videos:
+                    videos = list(video_jobs(root, manifest, programs))
+                    if not WINDOWS:
+                        set_phase("Preparing video download tools")
+                        tools = prepare_linux_tools(
+                            cache, streaming=any(not direct_video(url) for _, urls in videos for url in urls),
+                            torrent="dl" in programs,
+                        )
+                    if "dl" in programs:
+                        extras.append(("Deep Learning lectures", install_dl_lectures, (root, cache, manifest, tools)))
+                    extras.extend((path.name, install_video, (path, urls, root, cache, tools))
+                                  for path, urls in videos)
+                failed |= run_downloads(extras, phase="Lectures and supplemental materials")
+            set_phase("Checking offline coverage")
+            ready = verify(root, programs)
+            status = 1 if failed else (0 if ready or args.skip_public or args.skip_videos else 2)
+            reporter.state = {0: "completed", 1: "failed", 2: "incomplete"}[status]
+        return status
 
 
 def main():

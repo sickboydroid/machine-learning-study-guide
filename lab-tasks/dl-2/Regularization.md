@@ -1,5 +1,7 @@
 # Keep the classifier from chasing every point
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Compare L2 and dropout to see whether either makes a classifier handle new points better.
 
 ## Setup

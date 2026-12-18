@@ -1,5 +1,7 @@
 # See how close a numerical derivative gets
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Estimate derivatives from small input changes and find where the estimates lose accuracy.
 
 ## Setup

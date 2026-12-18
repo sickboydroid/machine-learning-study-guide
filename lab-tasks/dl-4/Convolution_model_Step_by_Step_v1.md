@@ -1,5 +1,7 @@
 # Build a convolution layer in NumPy
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Build forward and backward operations for convolution and pooling, then check that the gradients reach the right input cells.
 
 ## Setup

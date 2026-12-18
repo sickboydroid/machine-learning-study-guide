@@ -1,5 +1,7 @@
 # Restyle a photograph by optimizing its pixels
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Transfer the look of a painting to a photograph and see how the content and style losses change the result.
 
 ## Setup

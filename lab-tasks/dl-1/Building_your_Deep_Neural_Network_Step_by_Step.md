@@ -1,5 +1,7 @@
 # Build a NumPy network that can change depth
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Write a binary classifier that can use different layer widths without rewriting the forward or backward pass.
 
 ## Setup

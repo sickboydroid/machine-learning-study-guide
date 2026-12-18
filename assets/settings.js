@@ -23,6 +23,8 @@ function createGuideSettings({request, el, button, whileOpening, programTitles, 
   let selected = 'study';
   let save = Promise.resolve();
   let coverageRequest;
+  let progressTimer;
+  let progressRequest;
   let backupFile;
   let fileSelection = 0;
 
@@ -89,8 +91,11 @@ function createGuideSettings({request, el, button, whileOpening, programTitles, 
       get(tab.getAttribute('aria-controls')).hidden = !active;
     }
     body.scrollTop = 0;
-    if (name === 'data' && !stopped) loadCoverage();
-    else coverageRequest?.abort();
+    stopProgressPolling();
+    if (name === 'data' && !stopped) {
+      loadCoverage();
+      loadDownloadProgress();
+    } else coverageRequest?.abort();
   }
 
   function open(name = selected) {
@@ -116,6 +121,7 @@ function createGuideSettings({request, el, button, whileOpening, programTitles, 
   dialog.addEventListener('close', () => {
     if (!dialog.open) {
       coverageRequest?.abort();
+      stopProgressPolling();
       clearImport();
     }
   });
@@ -141,6 +147,84 @@ function createGuideSettings({request, el, button, whileOpening, programTitles, 
       openFolder.setAttribute('aria-label', 'Open folder for ' + label);
       row.append(value, openFolder);
       entries.append(row);
+    }
+  }
+
+  function byteSize(bytes) {
+    let amount = bytes;
+    for (const unit of ['B', 'KiB', 'MiB', 'GiB', 'TiB']) {
+      if (amount < 1024 || unit === 'TiB') return amount.toFixed(unit === 'B' ? 0 : 1) + ' ' + unit;
+      amount /= 1024;
+    }
+  }
+
+  function eta(seconds) {
+    if (!Number.isFinite(seconds)) return 'Calculating…';
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds % 3600 / 60);
+    return hours ? hours + 'h ' + minutes + 'm' : minutes + 'm ' + Math.floor(seconds % 60) + 's';
+  }
+
+  function downloadMeter(done, total, label) {
+    const meter = el('progress', undefined, 'download-meter');
+    meter.setAttribute('aria-label', label);
+    if (total > 0) { meter.max = total; meter.value = done; }
+    return meter;
+  }
+
+  function renderDownloadProgress(data) {
+    const panel = get('download-progress');
+    if (!data) {
+      panel.replaceChildren(el('p', 'No downloads are running. Open MLP from the application shortcut or run the download script to get course materials.', 'download-empty'));
+      return;
+    }
+    const phase = el('div', undefined, 'download-phase');
+    const titles = {running:'In progress', completed:'Finished', failed:'Incomplete', incomplete:'Incomplete', interrupted:'Interrupted'};
+    phase.append(el('strong', data.state === 'running' ? data.phase : titles[data.state] || 'Download status'),
+      el('span', titles[data.state] || '', 'coverage-status ' + (data.state === 'completed' ? 'ready' : 'partial')));
+    panel.replaceChildren(phase);
+    if (data.state !== 'running') {
+      panel.append(el('p', data.state === 'completed' ? 'The last download session finished. Check offline coverage below.' : 'Run the download script again to resume partial transfers.', 'download-empty'));
+      return;
+    }
+    if (data.jobs > 0) {
+      const batch = el('div', undefined, 'download-batch');
+      batch.append(downloadMeter(data.finished, data.jobs, 'Download jobs completed'),
+        el('small', `${data.finished} of ${data.jobs} jobs finished${data.failed ? ' · ' + data.failed + ' failed' : ''}`));
+      panel.append(batch);
+    }
+    if (!data.transfers.length) panel.append(el('p', 'Preparing materials or checking existing files…', 'download-empty'));
+    for (const transfer of data.transfers) {
+      const row = el('div', undefined, 'download-transfer');
+      const title = el('div', undefined, 'download-transfer-title');
+      const total = transfer.total;
+      title.append(el('strong', transfer.name), el('span', total ? Math.floor(100 * transfer.downloaded / total) + '%' : 'Downloading'));
+      const metrics = el('div', undefined, 'download-metrics');
+      metrics.append(el('span', byteSize(transfer.downloaded) + (total ? ' / ' + byteSize(total) : '')),
+        el('span', transfer.speed === null ? 'Calculating speed…' : byteSize(transfer.speed) + '/s'),
+        el('span', 'ETA ' + eta(transfer.eta)));
+      row.append(title, downloadMeter(transfer.downloaded, total, transfer.name), metrics);
+      panel.append(row);
+    }
+  }
+
+  function stopProgressPolling() {
+    clearTimeout(progressTimer);
+    progressRequest?.abort();
+  }
+
+  async function loadDownloadProgress() {
+    const controller = new AbortController();
+    progressRequest = controller;
+    try {
+      const data = await request('download-progress', {signal:controller.signal});
+      if (!controller.signal.aborted) renderDownloadProgress(data);
+    } catch (error) {
+      if (!controller.signal.aborted) get('download-progress').replaceChildren(el('p', error.message, 'download-empty'));
+    } finally {
+      if (!controller.signal.aborted && dialog.open && selected === 'data' && !stopped) {
+        progressTimer = setTimeout(loadDownloadProgress, 1500);
+      }
     }
   }
 
@@ -187,6 +271,7 @@ function createGuideSettings({request, el, button, whileOpening, programTitles, 
       enabled(false);
       clearImport();
       coverageRequest?.abort();
+      stopProgressPolling();
       get('server-state').textContent = 'Server stopped. Start MLP again from your terminal or launcher.';
       const loading = get('course-coverage').querySelector('.coverage-loading');
       if (loading) loading.textContent = 'Start the guide to check course coverage.';

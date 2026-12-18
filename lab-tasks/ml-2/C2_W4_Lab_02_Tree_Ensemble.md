@@ -1,5 +1,7 @@
 # Compare a tree, a forest, and boosted trees
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Find out which tree model performs best on the same heart-disease dataset.
 
 ## Setup

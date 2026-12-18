@@ -1,5 +1,7 @@
 # Train a hand-sign classifier with TensorFlow
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Build and train a six-class classifier in your own TensorFlow training loop.
 
 ## Setup

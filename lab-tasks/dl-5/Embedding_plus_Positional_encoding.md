@@ -1,5 +1,7 @@
 # Plot how position changes a word vector
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Compare the same words in different orders to see how adding position changes their representation.
 
 ## Setup

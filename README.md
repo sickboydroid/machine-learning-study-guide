@@ -47,7 +47,7 @@ On Windows, run `.\start-mlp.cmd -InstallShortcut` to add **MLP - Machine Learni
 
 Opening MLP from the shortcut starts the guide in your default browser and resumes the offline course download in the background. To study without starting a course download, run `.\start-mlp.cmd` on Windows or `python3 ml_learning_path.py` on Linux.
 
-Check `.course-downloads/shortcut-download.log` for progress while downloads are running. To see newly downloaded lessons, use **Settings → Data & server → Stop server**, then open MLP from the shortcut again. Run the install command again if you move the project.
+Watch live download progress, speed, and estimated time remaining in **Settings → Data & server → Downloads**. Terminal downloads also display progress, and the shortcut keeps a log at `.course-downloads/shortcut-download.log`. To see newly downloaded lessons, use **Settings → Data & server → Stop server**, then open MLP from the shortcut again. Run the install command again if you move the project.
 
 ## Screenshots
 

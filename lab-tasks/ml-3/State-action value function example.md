@@ -1,5 +1,7 @@
 # Plan a Mars rover's route
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Calculate which direction gives a rover the better expected reward from each location.
 
 ## Setup

@@ -1,5 +1,7 @@
 # Track how a weight changes the loss
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Find the gradient of a small network and check it by changing the weights yourself.
 
 ## Setup

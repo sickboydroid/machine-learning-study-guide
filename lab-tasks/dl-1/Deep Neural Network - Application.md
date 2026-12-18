@@ -1,5 +1,7 @@
 # Test whether depth helps a cat detector
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train a shallow and a deeper NumPy network on the same photographs and decide if the deeper model is worth using.
 
 ## Setup

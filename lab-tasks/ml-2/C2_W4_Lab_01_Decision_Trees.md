@@ -1,5 +1,7 @@
 # Explain a decision tree's first split
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Use ten animal observations to find which feature makes the most informative first split.
 
 ## Setup

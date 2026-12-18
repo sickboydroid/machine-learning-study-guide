@@ -9,6 +9,8 @@ Run setup from the project folder. It creates the library folders and installs J
 
 Windows setup uses the built-in `curl.exe` and puts its own copies of aria2, FFmpeg, yt-dlp, Deno, and Graphviz in the library’s `.course-downloads/tools` folder. Keep the project in a short, writable path such as `C:\MLP` or a folder in your user directory. The Windows notebook environment uses CPU TensorFlow and PyTorch. A course lab that explicitly requires CUDA or a Linux display server needs the course’s hosted notebook or a suitable environment such as WSL2.
 
+Downloads report active transfer progress, speed, and estimated time remaining in the terminal. The same transfer status is available under **Settings → Data & server → Downloads** when MLP is running. Estimates depend on the source reporting a total size.
+
 ### Linux download tools
 
 Use Python with its `venv` support. On mainstream 64-bit x86 and ARM distributions, MLP caches the video download tools under `.course-downloads/tools`. It reuses aria2 and a matching FFmpeg and FFprobe pair when available, and downloads pinned copies when needed. It fetches yt-dlp and Deno for streaming lectures. HTTPS downloads use Python when curl is unavailable.

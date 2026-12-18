@@ -1,5 +1,7 @@
 # Catch a bug in backpropagation
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Build a checker that can tell you which parameter has a wrong gradient.
 
 ## Setup

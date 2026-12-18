@@ -1,5 +1,7 @@
 # Label the road one pixel at a time
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train a U-Net and compare its predicted road-scene masks with the true masks.
 
 ## Setup

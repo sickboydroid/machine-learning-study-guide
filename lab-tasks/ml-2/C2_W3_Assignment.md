@@ -1,5 +1,7 @@
 # Improve a model that struggles on new data
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Use validation error to improve a polynomial regressor and a neural classifier.
 
 ## Setup

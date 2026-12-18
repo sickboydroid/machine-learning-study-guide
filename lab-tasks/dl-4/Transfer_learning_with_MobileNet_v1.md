@@ -1,5 +1,7 @@
 # Teach MobileNetV2 to recognize alpacas
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Find out whether fine-tuning ImageNet features improves alpaca recognition over training the classifier head alone.
 
 ## Setup

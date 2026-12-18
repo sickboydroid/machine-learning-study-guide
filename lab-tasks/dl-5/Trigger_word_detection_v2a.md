@@ -1,5 +1,7 @@
 # Detect a wake word and play a chime
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train a model to recognize when someone says “activate” in a recording and play a chime immediately after.
 
 ## Setup

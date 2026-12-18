@@ -1,5 +1,7 @@
 # Build a Transformer that reverses a sequence
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Build an encoder-decoder Transformer and test whether it predicts each output without seeing future tokens.
 
 ## Setup

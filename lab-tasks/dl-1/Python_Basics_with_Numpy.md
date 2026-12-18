@@ -1,5 +1,7 @@
 # NumPy for neural networks
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Build a few NumPy functions you can reuse in a neural network, then check what they do on small inputs.
 
 ## Setup

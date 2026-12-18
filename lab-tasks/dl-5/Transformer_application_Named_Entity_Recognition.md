@@ -1,5 +1,7 @@
 # Extract names, skills, and degrees from résumés
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Fine-tune DistilBERT to label entities and recover their exact text from a résumé.
 
 ## Setup

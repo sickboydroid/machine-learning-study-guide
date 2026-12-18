@@ -1,5 +1,7 @@
 # Train a model to invent dinosaur names
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train a character-level model that generates new names one letter at a time.
 
 ## Setup

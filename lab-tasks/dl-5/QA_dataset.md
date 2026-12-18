@@ -1,5 +1,7 @@
 # Answer a question by highlighting text
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train TensorFlow and PyTorch models to answer a question by selecting a phrase from a short story.
 
 ## Setup

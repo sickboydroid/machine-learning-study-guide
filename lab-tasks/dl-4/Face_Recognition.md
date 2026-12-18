@@ -1,5 +1,7 @@
 # Verify a face and search a small gallery
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Use the course portraits to compare verifying a claimed identity with finding the nearest identity in a gallery.
 
 ## Setup

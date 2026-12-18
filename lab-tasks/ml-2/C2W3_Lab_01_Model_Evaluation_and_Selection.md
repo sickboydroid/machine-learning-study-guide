@@ -1,5 +1,7 @@
 # Choose models using held-out data
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Pick a regression and classification model using validation results, then see how each choice holds up on test data.
 
 ## Setup

@@ -1,5 +1,7 @@
 # Recommend a movie from a few ratings
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Learn from a table of past ratings and use your own ratings to recommend ten unseen titles.
 
 ## Setup

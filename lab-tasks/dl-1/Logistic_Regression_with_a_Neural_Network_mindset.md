@@ -1,5 +1,7 @@
 # Train a cat detector with one neuron
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train a logistic classifier in NumPy and see which photos it gets wrong.
 
 ## Setup

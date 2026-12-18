@@ -1,5 +1,7 @@
 # Diagnose bias and variance
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Use training and validation errors to decide whether your regression model needs more capacity, fewer inputs, or more data.
 
 ## Setup

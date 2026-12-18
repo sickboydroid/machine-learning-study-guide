@@ -1,5 +1,7 @@
 # Build a decision tree from scratch
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train a depth-limited tree and trace its decisions back to the observations in each node.
 
 ## Setup

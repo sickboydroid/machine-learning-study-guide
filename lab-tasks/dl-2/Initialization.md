@@ -1,5 +1,7 @@
 # Start the same network three ways
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Find out how zero, large random, and He initialization change what the same network learns.
 
 ## Setup

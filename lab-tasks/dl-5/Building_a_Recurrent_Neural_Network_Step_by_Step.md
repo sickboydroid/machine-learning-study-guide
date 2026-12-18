@@ -1,5 +1,7 @@
 # Build an RNN and an LSTM from scratch
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Use NumPy to build two networks that read a sequence one step at a time and check that both compute correct gradients.
 
 ## Setup

@@ -1,5 +1,7 @@
 # Turn YOLO scores into road-scene detections
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Turn the detector's raw predictions into labeled boxes on the original road images.
 
 ## Setup

@@ -1,5 +1,7 @@
 # Measure what a skip connection buys you
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Build a ResNet and compare how deep networks train with and without skip connections.
 
 ## Setup

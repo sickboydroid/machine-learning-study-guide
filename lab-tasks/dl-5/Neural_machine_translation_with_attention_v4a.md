@@ -1,5 +1,7 @@
 # Translate written dates into a standard format
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train a character-level model to turn a date such as `14 Apr 2008` into `2008-04-14`.
 
 ## Setup

@@ -1,5 +1,7 @@
 # Recognize ten handwritten digits
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train a model on pixel values and find out which digits it confuses on unseen images.
 
 ## Setup

@@ -1,5 +1,7 @@
 # Train a Lunar Lander agent
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train a Lunar Lander agent and compare its score with an agent that picks actions at random.
 
 ## Setup

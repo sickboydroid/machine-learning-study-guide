@@ -1,5 +1,7 @@
 # Learn which movies go together
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train two neural networks that can score viewer–movie pairs and retrieve similar titles.
 
 ## Setup

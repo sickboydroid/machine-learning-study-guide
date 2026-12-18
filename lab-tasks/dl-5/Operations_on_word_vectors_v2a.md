@@ -1,5 +1,7 @@
 # Explore what word vectors encode
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Build a word-vector explorer that ranks analogies and tests how a targeted edit changes gender associations.
 
 ## Setup

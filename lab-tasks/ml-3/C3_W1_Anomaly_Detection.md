@@ -1,5 +1,7 @@
 # Find unusual server measurements
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Fit a model of normal server behavior and use labeled examples to decide when it should raise an alert.
 
 ## Setup

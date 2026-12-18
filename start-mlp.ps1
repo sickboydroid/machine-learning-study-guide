@@ -28,7 +28,7 @@ function Get-StudyPython {
             throw 'The portable Python release is missing its Windows archive or checksum.'
         }
         $archive = Join-Path $download $asset.name
-        & curl.exe --fail --location --silent --show-error --retry 2 --connect-timeout 20 --output $archive $asset.browser_download_url
+        & curl.exe --fail --location --retry 2 --connect-timeout 20 --output $archive $asset.browser_download_url
         if ($LASTEXITCODE -ne 0) { throw 'Could not download Python. Rerun start-mlp.cmd to retry.' }
         $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
         if ("sha256:$hash" -ne $asset.digest) { throw 'The portable Python download has the wrong checksum.' }

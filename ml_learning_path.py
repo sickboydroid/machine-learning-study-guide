@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from urllib.request import urlopen
 import webbrowser
 
+from download_progress import read_progress
 from guide_backup import MAX_BACKUP_BYTES, export_data, import_data
 from guide_preferences import (DEFAULT_THEME, LEGACY_THEMES, THEMES, THEME_SETTINGS_DEFAULTS,
                                THEME_TOGGLE_DEFAULTS, STUDY_SETTINGS_DEFAULTS, resume_store, validated_resume_value)
@@ -788,6 +789,8 @@ def handler_for(library, page, token, host, notebooks=None):
                     return self.send_json(200, export_data(library.root, PROGRAM_DIRECTORIES.values(), ML_DIR))
                 except (OSError, sqlite3.Error):
                     return self.send_json(500, {"message": "Could not export your study data."})
+            if route == "download-progress":
+                return self.send_json(200, read_progress(library.root / ".course-downloads"))
             if route == "coverage":
                 return self.send_json(200, library.offline_coverage())
             if route == "activity":

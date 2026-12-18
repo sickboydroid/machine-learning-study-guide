@@ -1,5 +1,7 @@
 # Train two image classifiers in Keras
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Build one CNN for smile detection and another to distinguish six hand signs.
 
 ## Setup

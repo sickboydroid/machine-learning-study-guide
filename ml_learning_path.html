@@ -140,7 +140,7 @@
         <p class="settings-intro">Choose what appears in your lessons.</p>
         <div class="settings-card">
           <label class="setting-row" for="lab-tasks">
-            <span><strong>Standalone lab tasks</strong><small>Show a Tasks button beside supported labs and assignments. Open a worksheet with instructions and diagrams to work through on your own.</small></span>
+            <span><strong>Standalone lab tasks</strong><small>Show unofficial MLP worksheets beside supported labs and assignments, created for learners who want extra hands-on practice. These worksheets are independent of the original course tasks.</small></span>
             <input class="setting-switch" type="checkbox" id="lab-tasks" role="switch">
           </label>
           <label class="setting-row" for="hide-completed">
@@ -184,6 +184,8 @@
         </div>
         <h4>Local server</h4>
         <div class="settings-card"><div class="setting-row"><span><strong>Server status</strong><small id="server-state" role="status">Server running on this computer.</small></span><button id="stop-server" type="button">Stop server</button></div></div>
+        <h4>Downloads</h4>
+        <div id="download-progress" class="settings-card download-progress" aria-label="Course download progress"><p class="download-empty">Checking download status…</p></div>
         <h4>Offline course library</h4>
         <div id="course-coverage" class="settings-card"></div>
         <details class="assets" id="storage-locations">

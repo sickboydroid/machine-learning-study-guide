@@ -1,5 +1,7 @@
 # Race three optimizers on a two-moon classifier
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Find out which optimizer learns a useful boundary in the fewest updates.
 
 ## Setup

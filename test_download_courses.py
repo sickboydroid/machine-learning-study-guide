@@ -11,8 +11,9 @@ import zipfile
 
 from download_courses import (
     WINDOWS, archive_path, archives_in, course_parser, download, guide, https_file, import_archive, merge,
-    sha256, unpack, video_jobs,
+    sha256, unpack, video_jobs, response_size, update_aria_progress, update_ytdlp_progress,
 )
+from download_progress import PROGRESS_FILE, ProgressReporter, Transfer, read_progress
 from guide_platform import library_path
 from guide_support import course_sources
 
@@ -131,6 +132,31 @@ class DownloadSourcesTests(unittest.TestCase):
         self.assertEqual(result, destination)
         self.assertEqual(result.read_bytes(), b"first second")
         self.assertEqual(opener.open.call_args.args[0].get_header("Range"), "bytes=6-")
+
+    def test_download_progress_parsers(self):
+        headers = "HTTP/1.1 302 Found\r\nContent-Length: 10\r\n\r\nHTTP/2 206\r\nContent-Range: bytes 500-999/1000\r\n\r\n"
+        self.assertEqual(response_size(headers), 1000)
+        self.assertEqual(response_size("HTTP/2 200\ncontent-length: 500\n\n"), 500)
+        reporter = ProgressReporter()
+        progress = Transfer(reporter, "Lecture")
+        update_ytdlp_progress(progress, "250|NA|1000|125|6")
+        self.assertEqual(progress.snapshot(), {"name": "Lecture", "downloaded": 250, "total": 1000,
+                                               "speed": 125, "eta": 6})
+        update_aria_progress(progress, "[#ab123 1MiB/4MiB(25%) CN:2 DL:1MiB ETA:3s]")
+        self.assertEqual(progress.snapshot()["downloaded"], 1024**2)
+        self.assertEqual(progress.snapshot()["total"], 4 * 1024**2)
+        self.assertEqual(progress.snapshot()["eta"], 3)
+
+    def test_download_progress_snapshot_ages_out_interrupted_sessions(self):
+        cache = Path(self.enterContext(TemporaryDirectory()))
+        reporter = ProgressReporter(cache / PROGRESS_FILE, display=False)
+        progress = Transfer(reporter, "Example")
+        reporter.transfers.append(progress)
+        progress.update(512, 2048, 256)
+        reporter.refresh()
+        self.assertEqual(read_progress(cache)["transfers"][0]["eta"], 6)
+        with patch("download_progress.time", return_value=read_progress(cache)["updated"] + 30):
+            self.assertEqual(read_progress(cache)["state"], "interrupted")
 
     def test_setup_with_no_course_downloads_creates_folder_layout(self):
         root = Path(self.enterContext(TemporaryDirectory()))

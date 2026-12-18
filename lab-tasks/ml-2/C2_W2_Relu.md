@@ -1,5 +1,7 @@
 # Fit a sensor curve with ReLU
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Build a small network that follows a sensor's changing calibration curve.
 
 ## Setup

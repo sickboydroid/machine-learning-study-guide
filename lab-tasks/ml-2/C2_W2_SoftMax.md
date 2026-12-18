@@ -1,5 +1,7 @@
 # Turn class scores into probabilities
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Turn a model's four raw scores, called logits, into class probabilities. Check what happens when the model is confident and wrong.
 
 ## Setup

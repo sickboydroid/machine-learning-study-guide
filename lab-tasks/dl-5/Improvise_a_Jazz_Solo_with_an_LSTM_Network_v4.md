@@ -1,5 +1,7 @@
 # Generate a jazz solo with an LSTM
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train a model on a recorded guitar part and turn its generated notes into a playable MIDI file.
 
 ## Setup

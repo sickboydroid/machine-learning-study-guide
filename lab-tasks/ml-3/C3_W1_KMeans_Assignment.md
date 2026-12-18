@@ -1,5 +1,7 @@
 # Compress a photo with K-means
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Write K-means from scratch and make a smaller color palette for a photo.
 
 ## Setup

@@ -1,5 +1,7 @@
 # See how a classifier redraws the data
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Train a four-class model and look at the same points before and after its hidden layer.
 
 ## Setup

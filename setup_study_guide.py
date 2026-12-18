@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import venv
 
 import download_courses
+from download_progress import SETUP_PROGRESS_FILE, reporting
 from guide_notebooks import NOTEBOOK_ENV
 from guide_platform import WINDOWS, environment_bin, environment_python, lock_file
 
@@ -70,7 +71,13 @@ def main():
     try:
         if not args.verify:
             print("Setting up Jupyter Notebook and the course Python packages…", flush=True)
-            install_notebook()
+            cache = download_courses.library_path(args.root) / ".course-downloads"
+            if download_courses.redirected(cache):
+                raise OSError(f"Download cache is a symbolic link or junction: {cache}")
+            cache.mkdir(parents=True, exist_ok=True)
+            with reporting(cache / SETUP_PROGRESS_FILE, "Installing Jupyter and Python packages", display=False) as reporter:
+                install_notebook()
+                reporter.state = "completed"
         return download_courses.download(args, parser, for_notebooks=True)
     except BlockingIOError:
         parser.exit(1, "Notebook setup is already running for this checkout.\n")

@@ -1,5 +1,7 @@
 # Find structure in fewer dimensions
 
+> Unofficial MLP practice worksheet for learners who want hands-on experience. The original course tasks are provided separately.
+
 Use principal component analysis (PCA) to see which patterns remain when you reduce the number of dimensions.
 
 ## Setup
