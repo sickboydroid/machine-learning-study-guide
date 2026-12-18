@@ -13,10 +13,11 @@ from threading import Lock
 from time import monotonic, sleep
 from urllib.parse import quote
 
-from guide_platform import WINDOWS, display_path, environment_python, linux_tool_directory
+from .layout import PROJECT_ROOT
+from .platform import WINDOWS, display_path, environment_python, linux_tool_directory
 
 
-NOTEBOOK_ENV = Path(__file__).resolve().with_name(".venv")
+NOTEBOOK_ENV = PROJECT_ROOT / ".venv"
 
 
 def is_notebook(path):

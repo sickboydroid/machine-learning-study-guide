@@ -2,7 +2,7 @@
 from collections import Counter
 from datetime import date, timedelta
 
-from guide_support import STUDY_DAY_SQL, progress_store
+from .support import STUDY_DAY_SQL, progress_store
 
 
 def completion_history(library, today=None):

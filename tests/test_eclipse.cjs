@@ -8,7 +8,7 @@ const path = require('node:path');
 function timeline(seed) {
   const math = Object.create(Math);
   math.random = () => ((seed = (1664525*seed+1013904223) >>> 0) / 2**32);
-  const code = fs.readFileSync(path.join(__dirname,'assets/sky.js'),'utf8');
+  const code = fs.readFileSync(path.join(__dirname,'../mlp/assets/sky.js'),'utf8');
   return vm.runInNewContext(code+'\n({encounters, flybys, creatures, crossing, encounterAt, encounterSequence})',{Math:math});
 }
 
@@ -105,7 +105,7 @@ test('manual passes use the same lead time and cross the off-centre shadow in ei
 });
 
 test('every new creature has a finite, moving 3D surface', async () => {
-  const {buildCreature}=await import('./assets/marine.js');
+  const {buildCreature}=await import('../mlp/assets/marine.js');
   const {creatures}=timeline(93);
   const models=creatures.filter(key=>!['leviathan','swarm'].includes(key));
   assert.equal(models.length,8);

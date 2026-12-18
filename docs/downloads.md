@@ -1,6 +1,6 @@
 # Download and restore course materials
 
-Run setup from the project folder. It creates the library folders and installs Jupyter alongside MLP. Allow about 35 GB of free disk space for the full library and temporary downloads.
+Run setup from the project folder. It creates the library folders in `courses/` and installs Jupyter alongside MLP. Existing libraries with course folders directly inside the project continue to work. Allow about 35 GB of free disk space for the full library and temporary downloads.
 
 | Platform | Everything | Course files only |
 | --- | --- | --- |
@@ -46,10 +46,10 @@ If you already have course folders or ZIP and tar archives, you can restore them
 
 | Key | Target folder | Archive layout inside the enclosing folder |
 | --- | --- | --- |
-| `ml` | `Machine Learning Specialization` | `1. machine-learning` and the other numbered course folders, plus `exercise` |
-| `dl` | `Deep Learning Specialization` | All five numbered course folders with their `lectures` and `slides`, plus `exercise` |
-| `mit` | `MIT 6.S191 - Introduction to Deep Learning` | `lectures`, `slides`, and `exercise` |
-| `fast` | `fast.ai - Practical Deep Learning for Coders` | `lectures/Part 1`, `lectures/Part 2`, and `exercise` |
+| `ml` | `courses/Machine Learning Specialization` | `1. machine-learning` and the other numbered course folders, plus `exercise` |
+| `dl` | `courses/Deep Learning Specialization` | All five numbered course folders with their `lectures` and `slides`, plus `exercise` |
+| `mit` | `courses/MIT 6.S191 - Introduction to Deep Learning` | `lectures`, `slides`, and `exercise` |
+| `fast` | `courses/fast.ai - Practical Deep Learning for Coders` | `lectures/Part 1`, `lectures/Part 2`, and `exercise` |
 
 Name the archives by their keys, such as `ml.zip` and `dl.tar.gz`, and put them in one folder. On Windows, pass the archive folder as a quoted PowerShell path.
 
@@ -59,14 +59,14 @@ python3 -B setup_study_guide.py --archives-dir "$HOME/Downloads/course-archives"
 
 In PowerShell, run `py -3.12 setup_study_guide.py --archives-dir "$HOME/Downloads/course-archives"`.
 
-Preserve original filenames and include the data and helper files used by each notebook. Use two-digit lecture prefixes for MIT and fast.ai, such as `01 - Lecture title.mp4`. For the Machine Learning Specialization, the guide uses the exact relative names in [the local catalog](../catalog/ml-specialization.json). Deep Learning Specialization week folders use the original `01_`, `02_`, and subsequent prefixes inside each course’s `lectures` folder.
+Preserve original filenames and include the data and helper files used by each notebook. Use two-digit lecture prefixes for MIT and fast.ai, such as `01 - Lecture title.mp4`. For the Machine Learning Specialization, the guide uses the exact relative names in [the local catalog](../mlp/catalog/ml-specialization.json). Deep Learning Specialization week folders use the original `01_`, `02_`, and subsequent prefixes inside each course’s `lectures` folder.
 
 ```sh
-python3 -B download_courses.py --root "$HOME/Learn/Plan" --skip-public \
+python3 -B download_courses.py --root "$HOME/MLP" --skip-public \
   --archive "ml=$HOME/Downloads/ml-course.zip" \
   --archive "dl=$HOME/Downloads/deep-learning.tar.gz"
 
-python3 -B download_courses.py --root "$HOME/Learn/Plan" --verify
+python3 -B download_courses.py --root "$HOME/MLP" --verify
 ```
 
 For a direct HTTPS archive, provide its SHA-256 as `--sha256 dl=<64 hexadecimal characters>` alongside `--archive dl=<URL>`. Run `sha256sum /path/to/archive` on the trusted original if you host it yourself. Leave enough space for the transfer and extracted files. Failed archive validation leaves the destination untouched. A run of `--verify` checks offline lecture coverage and notebook presence for all four programs and exits with status 2 when a library is partial.
@@ -77,4 +77,4 @@ Course sites and sources
 - [fast.ai Part 1](https://github.com/fastai/course22), [Part 2](https://github.com/fastai/course22p2), and [book notebooks](https://github.com/fastai/fastbook)
 - [Machine Learning Specialization and annotated slides](https://www.deeplearning.ai/specializations/machine-learning#course-slides), [official Course 1 playlist](https://www.youtube.com/playlist?list=PLkDaE6sCZn6FNC6YRfRQc_FbeQrF8BwGI), and [starter exercises](https://github.com/karkir0003/ML-Specialization-Coursera)
 - [Deep Learning Specialization](https://www.deeplearning.ai/specializations/deep-learning/) and [starter exercises with dataset links](https://github.com/karkir0003/Deep-Learning-Specialization-Coursera)
-- [Pinned video and data sources](../catalog/course-sources.json)
+- [Pinned video and data sources](../mlp/catalog/course-sources.json)

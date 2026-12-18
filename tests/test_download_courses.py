@@ -9,13 +9,13 @@ import unittest
 from unittest.mock import Mock, patch
 import zipfile
 
-from download_courses import (
+from mlp.downloads import (
     WINDOWS, archive_path, archives_in, course_parser, download, guide, https_file, import_archive, merge,
     sha256, unpack, video_jobs, response_size, update_aria_progress, update_ytdlp_progress,
 )
-from download_progress import PROGRESS_FILE, ProgressReporter, Transfer, read_progress
-from guide_platform import library_path
-from guide_support import course_sources
+from mlp.download_progress import PROGRESS_FILE, ProgressReporter, Transfer, read_progress
+from mlp.platform import library_path
+from mlp.support import course_sources
 
 
 class ImportTests(unittest.TestCase):
@@ -34,7 +34,7 @@ class ImportTests(unittest.TestCase):
         self.write_zip([("bundle/1. machine-learning/lesson.mp4", b"video"),
                         ("bundle/exercise/lab.ipynb", b"notebook")])
         import_archive("ml", str(self.archive), sha256(self.archive), self.root, self.cache)
-        target = self.root / "Machine Learning Specialization" / "exercise" / "lab.ipynb"
+        target = guide.course_directory(self.root) / guide.ML_DIR / "exercise" / "lab.ipynb"
         self.assertEqual(target.read_bytes(), b"notebook")
         target.write_bytes(b"user work")
         import_archive("ml", str(self.archive), sha256(self.archive), self.root, self.cache)
@@ -48,7 +48,7 @@ class ImportTests(unittest.TestCase):
         self.write_zip([("bundle/1. machine-learning/lesson.mp4", b"video")])
         with self.assertRaisesRegex(ValueError, "SHA-256"):
             import_archive("ml", str(self.archive), "0" * 64, self.root, self.cache)
-        self.assertFalse((self.root / "Machine Learning Specialization").exists())
+        self.assertFalse((guide.course_directory(self.root) / guide.ML_DIR).exists())
 
     def test_reject_traversal_and_special_files(self):
         self.write_zip([("../escaped", b"file")])
@@ -107,9 +107,9 @@ class ImportTests(unittest.TestCase):
         name = "bundle/1. machine-learning/" + "/".join(["lesson-" + "a" * 90] * 3) + "/lesson.mp4"
         self.write_zip([(name, b"video")])
         root = library_path(self.root)
-        self.addCleanup(shutil.rmtree, root / guide.ML_DIR, ignore_errors=True)
+        self.addCleanup(shutil.rmtree, guide.course_directory(root) / guide.ML_DIR, ignore_errors=True)
         import_archive("ml", str(self.archive), "", root, root / "cache")
-        target = root / guide.ML_DIR / name.removeprefix("bundle/")
+        target = guide.course_directory(root) / guide.ML_DIR / name.removeprefix("bundle/")
         self.assertGreater(len(str(target)), 260)
         self.assertEqual(target.read_bytes(), b"video")
 
@@ -126,8 +126,8 @@ class DownloadSourcesTests(unittest.TestCase):
         response.headers = {"Content-Range": "bytes 6-11/12", "Content-Length": "6"}
         opener = Mock()
         opener.open.return_value = response
-        with patch("download_courses.shutil.which", return_value=None), \
-                patch("download_courses.build_opener", return_value=opener):
+        with patch("mlp.downloads.shutil.which", return_value=None), \
+                patch("mlp.downloads.build_opener", return_value=opener):
             result = https_file(url, cache, hashlib.sha256(b"first second").hexdigest())
         self.assertEqual(result, destination)
         self.assertEqual(result.read_bytes(), b"first second")
@@ -155,7 +155,7 @@ class DownloadSourcesTests(unittest.TestCase):
         progress.update(512, 2048, 256)
         reporter.refresh()
         self.assertEqual(read_progress(cache)["transfers"][0]["eta"], 6)
-        with patch("download_progress.time", return_value=read_progress(cache)["updated"] + 30):
+        with patch("mlp.download_progress.time", return_value=read_progress(cache)["updated"] + 30):
             self.assertEqual(read_progress(cache)["state"], "interrupted")
 
     def test_setup_with_no_course_downloads_creates_folder_layout(self):
@@ -164,20 +164,20 @@ class DownloadSourcesTests(unittest.TestCase):
         args = parser.parse_args(["--root", str(root), "--skip-public"])
         with redirect_stdout(StringIO()):
             self.assertEqual(download(args, parser), 0)
-        self.assertTrue((root / guide.ML_DIR / "1. machine-learning").is_dir())
-        self.assertTrue((root / guide.DL_DIR / "1. Neural Networks and Deep Learning" / "lectures").is_dir())
-        self.assertTrue((root / guide.MIT_DIR / "slides").is_dir())
-        self.assertTrue((root / guide.FAST_DIR / "lectures" / "Part 2").is_dir())
+        self.assertTrue((guide.course_directory(root) / guide.ML_DIR / "1. machine-learning").is_dir())
+        self.assertTrue((guide.course_directory(root) / guide.DL_DIR / "1. Neural Networks and Deep Learning" / "lectures").is_dir())
+        self.assertTrue((guide.course_directory(root) / guide.MIT_DIR / "slides").is_dir())
+        self.assertTrue((guide.course_directory(root) / guide.FAST_DIR / "lectures" / "Part 2").is_dir())
     def test_sources_cover_every_catalog_video(self):
         root = Path(self.enterContext(TemporaryDirectory()))
         jobs = dict(video_jobs(root, course_sources(), ("ml", "mit", "fast")))
         catalog = guide.legacy.COURSE
         expected_ml = {
-            root / guide.ML_DIR / catalog["paths"][row["path"]]
+            guide.course_directory(root) / guide.ML_DIR / catalog["paths"][row["path"]]
             for course in catalog["courses"] for week in course["weeks"]
             for group in week["groups"] for row in group["rows"] if row["kind"] == "video"
         }
-        self.assertEqual({path for path in jobs if path.is_relative_to(root / guide.ML_DIR)}, expected_ml)
+        self.assertEqual({path for path in jobs if path.is_relative_to(guide.course_directory(root) / guide.ML_DIR)}, expected_ml)
         self.assertEqual(len(jobs), len(expected_ml) + 9 + 26)
         self.assertTrue(all(jobs.values()))
 

@@ -2,7 +2,7 @@
 from contextlib import contextmanager
 import re
 
-from guide_support import progress_store
+from .support import progress_store
 
 DEFAULT_THEME = "eclipse"
 THEMES = {"system", "light", "dark", "sepia", "aubergine", "eclipse"}

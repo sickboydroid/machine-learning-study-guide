@@ -2,32 +2,36 @@
 
 ## Code map
 
+The root launch scripts delegate to the `mlp` package. Downloaded course materials live in the untracked `courses/` directory; existing direct-root libraries are recognized automatically. Automated tests are grouped under `tests/`.
+
 | File | Responsibility |
 | --- | --- |
-| `ml_learning_path.py` | Course catalog, registered file index, loopback HTTP routes, and server lifecycle |
-| `guide_platform.py` | Cross-platform file locks, paths, and virtual environment executables |
-| `guide_support.py` | Original course identifiers, shared database schema, and Linux desktop dispatch |
-| `guide_progress.py` | Dated completion history and the current streak |
-| `guide_preferences.py` | Preference defaults, storage, and validation |
-| `guide_backup.py` | Portable, versioned study data export and import |
-| `guide_notebooks.py` | Loopback Jupyter Notebook startup, file URLs, and shutdown |
-| `catalog/ml-specialization.json` | Local path and lesson index for the original ML specialization |
-| `ml_learning_path.html` | Page shell, accessible controls, and icon symbols |
-| `assets/guide.js` | Navigation, filters, progress view, player, and study position |
-| `assets/settings.js`, `assets/settings.css` | Settings dialog, appearance, study options, and data tools |
-| `assets/completion-chart.js` | Date ranges, monthly aggregation, and the completion chart |
-| `assets/sky.js` | Eclipse event timeline, Canvas fallback, and synthesized sound |
-| `assets/marine.js` | Procedural sea creatures, skin materials and swimming animation |
-| `assets/fleet.js` | On-demand Three.js flyby models and moving parts |
-| `assets/drifters.js` | Perspective rendering and disk lighting for visitors and orbital rubble |
-| `assets/eclipse.js` | Three.js scene, lensing shader and particle system |
-| `assets/guide.css` | Layout, typography, course meters, and responsive styles |
-| `download_courses.py` | Pinned public downloads, resumable cache, validated archive import, and offline coverage |
-| `setup_study_guide.py` | Isolated notebook environment and course setup |
+| `mlp/server.py` | Course catalog, registered file index, loopback HTTP routes, and server lifecycle |
+| `mlp/layout.py` | Project paths and course directory layout |
+| `mlp/download_progress.py` | Live terminal and browser download status |
+| `mlp/platform.py` | Cross-platform file locks, paths, and virtual environment executables |
+| `mlp/support.py` | Original course identifiers, shared database schema, and Linux desktop dispatch |
+| `mlp/progress.py` | Dated completion history and the current streak |
+| `mlp/preferences.py` | Preference defaults, storage, and validation |
+| `mlp/backup.py` | Portable, versioned study data export and import |
+| `mlp/notebooks.py` | Loopback Jupyter Notebook startup, file URLs, and shutdown |
+| `mlp/catalog/ml-specialization.json` | Local path and lesson index for the original ML specialization |
+| `mlp/index.html` | Page shell, accessible controls, and icon symbols |
+| `mlp/assets/guide.js` | Navigation, filters, progress view, player, and study position |
+| `mlp/assets/settings.js`, `mlp/assets/settings.css` | Settings dialog, appearance, study options, and data tools |
+| `mlp/assets/completion-chart.js` | Date ranges, monthly aggregation, and the completion chart |
+| `mlp/assets/sky.js` | Eclipse event timeline, Canvas fallback, and synthesized sound |
+| `mlp/assets/marine.js` | Procedural sea creatures, skin materials and swimming animation |
+| `mlp/assets/fleet.js` | On-demand Three.js flyby models and moving parts |
+| `mlp/assets/drifters.js` | Perspective rendering and disk lighting for visitors and orbital rubble |
+| `mlp/assets/eclipse.js` | Three.js scene, lensing shader and particle system |
+| `mlp/assets/guide.css` | Layout, typography, course meters, and responsive styles |
+| `mlp/downloads.py` | Pinned public downloads, resumable cache, validated archive import, and offline coverage |
+| `mlp/setup.py` | Isolated notebook environment and course setup |
 
-Plyr and the Adwaita Sans variable font are bundled with their licenses under `assets/plyr` and `assets/fonts`. The Markdown viewer uses the packages in `assets/markdown/package-lock.json`. From its folder, run `npm ci` and `npm run build` to regenerate the checked-in renderer. Browser dependencies are local.
+Plyr and the Adwaita Sans variable font are bundled with their licenses under `mlp/assets/plyr` and `mlp/assets/fonts`. The Markdown viewer uses the packages in `mlp/assets/markdown/package-lock.json`. From its folder, run `npm ci` and `npm run build` to regenerate the checked-in renderer. Browser dependencies are local.
 
-Eclipse loads Three.js only when selected. The files in `assets/three` come from the `three@0.180.0` npm package. To update, copy `build/three.core.min.js`, `build/three.module.min.js` and the package license together. Check both WebGL 2 rendering and the 2D fallback.
+Eclipse loads Three.js only when selected. The files in `mlp/assets/three` come from the `three@0.180.0` npm package. To update, copy `build/three.core.min.js`, `build/three.module.min.js` and the package license together. Check both WebGL 2 rendering and the 2D fallback.
 
 The app serves allowlisted UI assets and registered course files. A registered Markdown file can also resolve related files within its course directory. The viewer sanitizes HTML before rendering it.
 
@@ -39,13 +43,13 @@ The browser gets the catalog and stored flags from `GET library`. On launch, an 
 
 `GET coverage` reports the lecture and notebook counts shown by the installer’s verification command.
 
-`GET activity` returns dated completion counts and a streak derived from those dates. Reads and writes share the local 03:00 cutoff in `guide_support.STUDY_DAY_SQL`. `POST theme/<mode>`, `POST theme-setting/<name>/<value>` and `POST study-setting/<name>/<value>` store preferences in the guide’s SQLite database. `GET backup` exports the current library’s study data using portable course identifiers. `POST backup` validates and merges completions, dates and visits in a transaction, restores preferences, and applies imported resume positions. Save and open actions require the server’s local origin and startup token.
+`GET activity` returns dated completion counts and a streak derived from those dates. Reads and writes share the local 03:00 cutoff in `mlp.support.STUDY_DAY_SQL`. `POST theme/<mode>`, `POST theme-setting/<name>/<value>` and `POST study-setting/<name>/<value>` store preferences in the guide’s SQLite database. `GET backup` exports the current library’s study data using portable course identifiers. `POST backup` validates and merges completions, dates and visits in a transaction, restores preferences, and applies imported resume positions. Save and open actions require the server’s local origin and startup token.
 
 `POST open/<id>` routes registered notebooks to the guide's Jupyter Notebook process. The process starts on the first open, reuses its token-protected loopback address, and exits with the guide. The setup command installs the environment alongside the checkout.
 
 ## Verification
 
-- Run `node --test test_eclipse.cjs` to check flyby sequencing, timing and audio envelopes.
+- Run `node --test tests/test_eclipse.cjs` to check flyby sequencing, timing and audio envelopes.
 - Run the Python suite and `node --check` on changed browser scripts.
 - Test with an isolated `XDG_STATE_HOME` and `XDG_RUNTIME_DIR` so test checkmarks and activity cannot affect your own data.
 - From a browser, check filtering across more than one course and subsection. Open a lesson, seek, close it, stop the server, and confirm that playback, visited color, and the lesson scroll position survive the restart.

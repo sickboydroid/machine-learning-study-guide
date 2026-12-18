@@ -16,11 +16,11 @@ from unittest.mock import patch
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
-import ml_learning_path as guide
+from mlp import server as guide
 
 
 CATALOG_ROOT = Path(os.environ.get("ML_STUDY_TEST_LIBRARY", guide.DEFAULT_ROOT))
-HAS_DOWNLOADS = all((CATALOG_ROOT / name).is_dir() for name in
+HAS_DOWNLOADS = all((guide.course_directory(CATALOG_ROOT) / name).is_dir() for name in
                     (guide.ML_DIR, guide.DL_DIR, guide.MIT_DIR, guide.FAST_DIR))
 
 
@@ -110,7 +110,7 @@ class CatalogTests(unittest.TestCase):
                               "visited": []})
             previous_id = next(iter(self.library.legacy_visit_keys))
             with guide.legacy.progress_store() as db:
-                db.execute("INSERT INTO recent_visits VALUES (?, ?)", (str(CATALOG_ROOT / guide.ML_DIR), previous_id))
+                db.execute("INSERT INTO recent_visits VALUES (?, ?)", (str(guide.course_directory(CATALOG_ROOT) / guide.ML_DIR), previous_id))
             imported = self.library.resume_state()
             self.assertEqual(imported["week"], self.library.legacy_visit_weeks[previous_id])
             self.assertIn(self.library.legacy_visit_keys[previous_id], imported["visited"])
@@ -138,7 +138,7 @@ class CatalogTests(unittest.TestCase):
     def test_legacy_progress_ids_and_shared_database(self):
         original = guide.legacy.COURSE["courses"][0]["weeks"][0]["groups"][0]["rows"][0]
         item_id = "ml-1-" + original["progressId"]
-        root = str((CATALOG_ROOT / guide.ML_DIR).resolve())
+        root = str((guide.course_directory(CATALOG_ROOT) / guide.ML_DIR).resolve())
         with TemporaryDirectory() as state, patch.dict(os.environ, XDG_STATE_HOME=state):
             with guide.legacy.progress_store() as db:
                 db.execute("INSERT INTO completed VALUES (?, ?)", (root, original["progressId"]))
@@ -400,7 +400,7 @@ class HTTPTests(unittest.TestCase):
     def test_reports_storage_paths(self):
         stored = json.loads(self.request("library")[2])["storage"]
         self.assertEqual(Path(stored["progress"]), self.root / "ml-course-map" / "progress.sqlite3")
-        self.assertEqual(Path(stored["courses"]), self.root)
+        self.assertEqual(Path(stored["courses"]), guide.course_directory(self.root))
         self.assertNotIn("launcher", stored)
 
     def test_open_storage_folders(self):
@@ -658,7 +658,7 @@ class HTTPTests(unittest.TestCase):
         self.library.set_completed("known", True)
         with guide.resume_store() as db:
             db.execute("UPDATE completion_days SET study_day = '2020-01-02' WHERE item_id = 'stored-id'")
-            db.execute("INSERT INTO recent_visits VALUES (?, ?)", (str(self.root / guide.ML_DIR), "legacy-visit"))
+            db.execute("INSERT INTO recent_visits VALUES (?, ?)", (str(guide.course_directory(self.root) / guide.ML_DIR), "legacy-visit"))
         self.library.remember("theme", "dark")
         self.library.remember("study/lab-tasks", "1")
         status, _, body = self.request("backup")
@@ -698,7 +698,7 @@ class HTTPTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT study_day FROM completion_days WHERE course_root = ? AND item_id = ?",
                                         (str(other_root), "stored-id")).fetchone(), ("2020-01-02",))
             self.assertIsNotNone(db.execute("SELECT 1 FROM recent_visits WHERE course_root = ? AND item_id = ?",
-                                            (str(other_root / guide.ML_DIR), "legacy-visit")).fetchone())
+                                            (str(guide.course_directory(other_root) / guide.ML_DIR), "legacy-visit")).fetchone())
 
     def test_legacy_theme_preferences_map_to_their_replacements(self):
         origin = {"Origin": self.origin}
@@ -717,7 +717,7 @@ class HTTPTests(unittest.TestCase):
                 self.assertEqual(stored, (replacement,))
 
     def test_exercise_index_can_be_deferred_without_changing_registered_ids(self):
-        exercise = self.root / guide.MIT_DIR / "exercise"
+        exercise = guide.course_directory(self.root) / guide.MIT_DIR / "exercise"
         exercise.mkdir(parents=True)
         notebook = exercise / "notes.ipynb"
         notebook.write_text("{}")
@@ -767,7 +767,7 @@ class LaunchTests(unittest.TestCase):
     def test_terminal_stop_shuts_down_and_preserves_progress(self):
         with TemporaryDirectory() as tmp:
             directory = Path(tmp)
-            base = [sys.executable, "-B", str(guide.HERE / "ml_learning_path.py"), "--root", tmp]
+            base = [sys.executable, "-B", str(guide.DEFAULT_ROOT / "ml_learning_path.py"), "--root", tmp]
             env = {**os.environ, "XDG_RUNTIME_DIR": tmp, "XDG_STATE_HOME": tmp}
             with subprocess.Popen(base + ["--no-browser"], stdout=subprocess.PIPE, text=True, env=env) as process:
                 try:

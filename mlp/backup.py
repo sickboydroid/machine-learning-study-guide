@@ -1,8 +1,9 @@
 """Portable, versioned backups of the guide's local study data."""
 from datetime import date
 
-from guide_platform import display_path
-from guide_preferences import preference_key, resume_store, validated_resume_value
+from .layout import course_directory
+from .platform import display_path
+from .preferences import preference_key, resume_store, validated_resume_value
 
 FORMAT = "mlp-study-backup"
 VERSION = 1
@@ -10,7 +11,7 @@ MAX_BACKUP_BYTES = 8 * 1024 * 1024
 
 
 def _course_roots(root, directories):
-    return {name: display_path(root / name) for name in ("", *directories)}
+    return {"": display_path(root), **{name: display_path(course_directory(root) / name) for name in directories}}
 
 
 def export_data(root, directories, ml_directory):

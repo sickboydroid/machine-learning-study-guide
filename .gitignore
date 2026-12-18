@@ -1,4 +1,5 @@
 # Offline course libraries and personal study files
+/courses/
 /Machine Learning Specialization/
 /Deep Learning Specialization/
 /MIT 6.S191 - Introduction to Deep Learning/
@@ -9,4 +10,4 @@
 *.sqlite3*
 __pycache__/
 .pytest_cache/
-/assets/markdown/node_modules/
+/mlp/assets/markdown/node_modules/

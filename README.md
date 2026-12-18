@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/guide-icon.svg" alt="" width="78" height="78">
+  <img src="mlp/assets/guide-icon.svg" alt="" width="78" height="78">
 </p>
 
 <h1 align="center">MLP · Machine Learning Path</h1>
@@ -10,7 +10,7 @@
 
 ## Setup
 
-Full setup installs Jupyter and downloads the course library. Allow about **35 GB** of free space. Run setup again to resume an interrupted download.
+Full setup installs Jupyter and downloads the course library into `courses/`. Allow about **35 GB** of free space. Run setup again to resume an interrupted download.
 
 ### Windows
 

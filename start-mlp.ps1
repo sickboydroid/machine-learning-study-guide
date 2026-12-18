@@ -60,7 +60,7 @@ if ($InstallShortcut) {
     $shortcut.TargetPath = $python
     $shortcut.Arguments = '"{0}" --launch' -f (Join-Path $PSScriptRoot 'study_shortcut.py')
     $shortcut.WorkingDirectory = $PSScriptRoot
-    $shortcut.IconLocation = '{0},0' -f (Join-Path $PSScriptRoot 'assets\guide-icon.ico')
+    $shortcut.IconLocation = '{0},0' -f (Join-Path $PSScriptRoot 'mlp\assets\guide-icon.ico')
     $shortcut.Description = 'Open MLP and resume course downloads'
     $shortcut.Save()
     Write-Host "Installed the MLP Start menu shortcut at $target"

@@ -11,7 +11,7 @@ import shutil
 import sqlite3
 import subprocess
 
-from guide_platform import WINDOWS, display_path, state_home
+from .platform import WINDOWS, display_path, state_home
 
 CATALOG_DIR = Path(__file__).with_name("catalog")
 COURSE = json.loads((CATALOG_DIR / "ml-specialization.json").read_text(encoding="utf-8"))
