@@ -8,10 +8,13 @@
 | `guide_platform.py` | Cross-platform file locks, paths, and virtual environment executables |
 | `guide_support.py` | Original course identifiers, shared database schema, and Linux desktop dispatch |
 | `guide_progress.py` | Dated completion history and the current streak |
+| `guide_preferences.py` | Preference defaults, storage, and validation |
+| `guide_backup.py` | Portable, versioned study data export and import |
 | `guide_notebooks.py` | Loopback Jupyter Notebook startup, file URLs, and shutdown |
 | `catalog/ml-specialization.json` | Local path and lesson index for the original ML specialization |
 | `ml_learning_path.html` | Page shell, accessible controls, and icon symbols |
 | `assets/guide.js` | Navigation, filters, progress view, player, and study position |
+| `assets/settings.js`, `assets/settings.css` | Settings dialog, appearance, study options, and data tools |
 | `assets/completion-chart.js` | Date ranges, monthly aggregation, and the completion chart |
 | `assets/sky.js` | Eclipse event timeline, Canvas fallback, and synthesized sound |
 | `assets/marine.js` | Procedural sea creatures, skin materials and swimming animation |
@@ -30,13 +33,13 @@ The app serves allowlisted UI assets and registered course files. A registered M
 
 ## State and routes
 
-The combined guide and the original ML guide share `${XDG_STATE_HOME:-~/.local/state}/ml-course-map/progress.sqlite3`. Completion IDs in the original guide are derived from the week ID, item kind, and title. Changing those fields in the JSON changes what an existing checkmark maps to. The guide stores visited files and video positions separately, using identifiers derived from paths relative to each program. On Windows, the default progress database is `%LOCALAPPDATA%/ml-course-map/progress.sqlite3`. Moving the library to another absolute root changes the database namespace.
+The combined guide and the original ML guide share `${XDG_STATE_HOME:-~/.local/state}/ml-course-map/progress.sqlite3`. Completion IDs in the original guide are derived from the week ID, item kind, and title. Changing those fields in the JSON changes what an existing checkmark maps to. The guide stores visited files and video positions separately, using identifiers derived from paths relative to each program. On Windows, the default progress database is `%LOCALAPPDATA%/ml-course-map/progress.sqlite3`. Moving the library to another absolute root changes the database namespace. A JSON backup from Settings can transfer study data to the new root.
 
 The browser gets the catalog and stored flags from `GET library`. On launch, an existing server is checked before building a new catalog. A cold launch builds the lesson tree first. The exercise tree indexes once, on the first exercise browse or file search. `GET exercises` lists roots, `GET exercises/index` lists searchable files, and `GET exercises/<id>` lists a folder. The source catalog registers IDs before the deferred index adds exercise files.
 
 `GET coverage` reports the lecture and notebook counts shown by the installer’s verification command.
 
-`GET activity` returns dated completion counts and a streak derived from those dates. Reads and writes share the local 03:00 cutoff in `guide_support.STUDY_DAY_SQL`. `POST theme/<mode>` stores the theme in the guide’s SQLite database. Save and open actions require the server’s local origin and startup token.
+`GET activity` returns dated completion counts and a streak derived from those dates. Reads and writes share the local 03:00 cutoff in `guide_support.STUDY_DAY_SQL`. `POST theme/<mode>`, `POST theme-setting/<name>/<value>` and `POST study-setting/<name>/<value>` store preferences in the guide’s SQLite database. `GET backup` exports the current library’s study data using portable course identifiers. `POST backup` validates and merges completions, dates and visits in a transaction, restores preferences, and applies imported resume positions. Save and open actions require the server’s local origin and startup token.
 
 `POST open/<id>` routes registered notebooks to the guide's Jupyter Notebook process. The process starts on the first open, reuses its token-protected loopback address, and exits with the guide. The setup command installs the environment alongside the checkout.
 
@@ -48,7 +51,7 @@ The browser gets the catalog and stored flags from `GET library`. On launch, an 
 - From a browser, check filtering across more than one course and subsection. Open a lesson, seek, close it, stop the server, and confirm that playback, visited color, and the lesson scroll position survive the restart.
 - Mark an item complete with **Hide completed** enabled and confirm the next unfinished item remains reachable. Verify the item appears in the overall total, completion chart, and course total, then undo it.
 - Open a notebook from a lesson and another from the exercise library. Confirm both tabs use the same Jupyter server and that the Python kernel can import the course packages.
-- Open and close **Data & server** from a lesson and confirm the dialog leaves the current route and scroll position in place.
+- Open and close **Settings** from a lesson and confirm the dialog leaves the current route and scroll position in place. Check that Tasks starts off, persists when enabled, and that exporting and importing a backup restores its preferences and dates.
 - Check the sidebar at narrow and wide widths, including the collapsed program state and visible course progress. Use reduced-motion mode to check the static player fallback.
 - After changing download sources, use a fresh destination for a real download and run it twice. Check that the second run preserves existing files and that a wrong checksum or malformed archive fails before publishing files.
 

@@ -47,7 +47,7 @@ On Windows, run `.\start-mlp.cmd -InstallShortcut` to add **MLP - Machine Learni
 
 Opening MLP from the shortcut starts the guide in your default browser and resumes the offline course download in the background. To study without starting a course download, run `.\start-mlp.cmd` on Windows or `python3 ml_learning_path.py` on Linux.
 
-Check `.course-downloads/shortcut-download.log` for progress while downloads are running. To see newly downloaded lessons, use **Data and server → Stop server**, then open MLP from the shortcut again. Run the install command again if you move the project.
+Check `.course-downloads/shortcut-download.log` for progress while downloads are running. To see newly downloaded lessons, use **Settings → Data & server → Stop server**, then open MLP from the shortcut again. Run the install command again if you move the project.
 
 ## Screenshots
 
@@ -66,7 +66,8 @@ Screenshots use sample progress. [See course search](docs/screenshots/search.png
 - **Four course libraries.** Machine Learning Specialization, Deep Learning Specialization, MIT 6.S191, and both fast.ai courses.
 - **One place to come back to.** MLP remembers your lesson and local video position. Search across courses and filter by activity type or completion.
 - **Practice as you go.** Play downloaded lectures, open local notebooks in Jupyter, and check off lectures, labs, and quizzes.
-- **Choose your appearance.** Eclipse is the default theme. Use **Change theme** to switch themes or follow your system setting. MLP remembers your choice.
+- **Make it your own.** Open **Settings** to change themes, control Eclipse motion and audio, hide completed activities, and enable standalone lab task sheets. Tasks are off by default.
+- **Back up your study data.** Under **Settings → Data & server**, export a JSON backup of progress, history, preferences, and saved positions. Import it to merge progress and restore preferences on another installation.
 - **See your study history.** The progress view shows daily activity, totals, and course completion. Progress is saved locally. Study days and streaks roll over at 3 AM local time.
 - **Find your next activity.** The orange segment marks the activity Continue opens. Required activities come first, followed by unfinished optional ones.
 

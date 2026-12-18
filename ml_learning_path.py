@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Open MLP (Machine Learning Path) in your browser."""
 import argparse
-from contextlib import closing, contextmanager, suppress
+from contextlib import closing, suppress
 import hashlib
 from http.client import HTTPConnection, HTTPException
 import json
@@ -20,6 +20,9 @@ from urllib.parse import parse_qs, quote, urlsplit
 from urllib.request import urlopen
 import webbrowser
 
+from guide_backup import MAX_BACKUP_BYTES, export_data, import_data
+from guide_preferences import (DEFAULT_THEME, LEGACY_THEMES, THEMES, THEME_SETTINGS_DEFAULTS,
+                               THEME_TOGGLE_DEFAULTS, STUDY_SETTINGS_DEFAULTS, resume_store, validated_resume_value)
 from guide_notebooks import NotebookServer, is_notebook
 from guide_platform import WINDOWS, display_path, library_path, lock_file, state_home, terminal_path
 from guide_progress import completion_history
@@ -33,12 +36,6 @@ DL_DIR = "Deep Learning Specialization"
 MIT_DIR = "MIT 6.S191 - Introduction to Deep Learning"
 FAST_DIR = "fast.ai - Practical Deep Learning for Coders"
 DEFAULT_ROOT = HERE
-DEFAULT_THEME = "eclipse"
-THEMES = {"system", "light", "dark", "sepia", "aubergine", "eclipse"}
-THEME_TOGGLE_DEFAULTS = {"motion": None, "ambient": False, "chimes": True}
-THEME_SETTINGS_DEFAULTS = {**THEME_TOGGLE_DEFAULTS, "volume": 35}
-LEGACY_THEMES = {"orbit": "eclipse", "dawn": "eclipse",
-                 "glacier": "light", "blush": "sepia", "midnight": "dark", "glossy": "aubergine"}
 PROGRAM_DIRECTORIES = dict(ml=ML_DIR, dl=DL_DIR, mit=MIT_DIR, fast=FAST_DIR)
 OFFLINE_TARGETS = {
     "ml": ((42, 63, 46), 68),
@@ -88,7 +85,7 @@ ASSETS = {
     "assets/sky.js", "assets/ridge.webp", "assets/guide.css", "assets/guide.js", "assets/completion-chart.js", "assets/fonts/adwaita-sans.woff2", "assets/guide-icon.svg",
     "assets/plyr/plyr.css", "assets/plyr/plyr.min.js",
     "assets/plyr/plyr.svg", "assets/plyr/blank.mp4",
-    "assets/markdown/renderer.js", "assets/markdown-viewer.js",
+    "assets/markdown/renderer.js", "assets/markdown-viewer.js", "assets/settings.js", "assets/settings.css",
 }
 ASSET_MIME = {".webp": "image/webp", ".css": "text/css", ".js": "text/javascript", ".mp4": "video/mp4",
               ".svg": "image/svg+xml", ".woff2": "font/woff2"}
@@ -126,18 +123,6 @@ def study_item(title, kind, links=(), *, optional=False, group="", note="", item
 
 def unit(title, items):
     return dict(title=title, items=items)
-
-
-@contextmanager
-def resume_store():
-    with legacy.progress_store() as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS guide_resume (
-            guide_root TEXT NOT NULL,
-            key TEXT NOT NULL,
-            value TEXT NOT NULL,
-            PRIMARY KEY (guide_root, key)
-        )""")
-        yield db
 
 
 class Library:
@@ -608,6 +593,8 @@ class Library:
             "scroll": scroll,
             "theme": theme if theme in THEMES else DEFAULT_THEME,
             "themeSettings": theme_settings,
+            "studySettings": {name: entries.get(f"study/{name}", str(int(default))) == "1"
+                              for name, default in STUDY_SETTINGS_DEFAULTS.items()},
             "sidebarWidth": int(entries["sidebar"]) if "sidebar" in entries else None,
             "videos": {key: int(value) for key, value in entries.items()
                        if key in self.video_keys and value.isdecimal()},
@@ -624,26 +611,15 @@ class Library:
         return week, None if item == "-" else item, int(scroll) if scroll not in (None, "-") else None
 
     def remember(self, key, value):
-        if key == "week":
-            if not self.study_position(value)[0]:
-                raise KeyError(value)
-        elif key == "theme":
-            value = LEGACY_THEMES.get(value, value)
-            if value not in THEMES:
-                raise KeyError(value)
-        elif key == "theme/volume":
-            if not value.isdecimal() or not 0 <= int(value) <= 100:
-                raise KeyError(value)
-        elif key.startswith("theme/"):
-            if key.removeprefix("theme/") not in THEME_TOGGLE_DEFAULTS or value not in {"0", "1"}:
-                raise KeyError(value)
-        elif key == "sidebar":
-            if not value.isdecimal() or not 220 <= int(value) <= 528:
-                raise KeyError(value)
-        elif key.startswith("visited/"):
-            if key.removeprefix("visited/") not in self.visit_keys:
-                raise KeyError(key)
-        elif key not in self.video_keys or not value.isdecimal() or int(value) > 86400:
+        try:
+            value = validated_resume_value(key, value)
+        except ValueError as error:
+            raise KeyError(key) from error
+        if key == "week" and not self.study_position(value)[0]:
+            raise KeyError(value)
+        if key.startswith("visited/") and key.removeprefix("visited/") not in self.visit_keys:
+            raise KeyError(key)
+        if re.fullmatch(r"[a-f0-9]{24}", key) and key not in self.video_keys:
             raise KeyError(key)
         with resume_store() as db:
             db.execute("""INSERT INTO guide_resume VALUES (?, ?, ?)
@@ -803,10 +779,15 @@ def handler_for(library, page, token, host, notebooks=None):
                 except (OSError, sqlite3.Error):
                     completed, resume = None, {"week": None, "item": None, "scroll": None, "theme": DEFAULT_THEME,
                                                "themeSettings": THEME_SETTINGS_DEFAULTS,
-                                               "sidebarWidth": None, "videos": {}, "visited": []}
+                                               "studySettings": STUDY_SETTINGS_DEFAULTS, "sidebarWidth": None, "videos": {}, "visited": []}
                 return self.send_json(200, {"sections": library.sections, "completed": completed,
                                             "exercises": library.exercise_roots, "resume": resume,
                                             "storage": storage_locations(library.root)})
+            if route == "backup":
+                try:
+                    return self.send_json(200, export_data(library.root, PROGRAM_DIRECTORIES.values(), ML_DIR))
+                except (OSError, sqlite3.Error):
+                    return self.send_json(500, {"message": "Could not export your study data."})
             if route == "coverage":
                 return self.send_json(200, library.offline_coverage())
             if route == "activity":
@@ -894,19 +875,34 @@ def handler_for(library, page, token, host, notebooks=None):
                 finally:
                     self.server.shutdown()
                 return
+            if route == "backup":
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < length <= MAX_BACKUP_BYTES:
+                        return self.send_json(413, {"message": "Choose an MLP backup smaller than 8 MB."})
+                    backup = json.loads(self.rfile.read(length))
+                    result = import_data(library.root, PROGRAM_DIRECTORIES.values(), ML_DIR, backup)
+                    return self.send_json(200, result)
+                except (ValueError, UnicodeError, RecursionError):
+                    return self.send_json(400, {"message": "This file is not a valid MLP study backup."})
+                except (OSError, sqlite3.Error):
+                    return self.send_json(500, {"message": "Could not import your study data."})
             week = re.fullmatch(r"position/([a-z0-9-]+/w\d{1,3}(?:/[a-z0-9-]{1,100}/(?:\d{1,6}|-))?)", route)
             theme = re.fullmatch(r"theme/([a-z-]{1,20})", route)
             theme_setting = re.fullmatch(r"theme-setting/([a-z]{1,12})/(\d{1,3})", route)
+            study_setting = re.fullmatch(r"study-setting/([a-z-]{1,20})/([01])", route)
             sidebar = re.fullmatch(r"sidebar/(\d{3})", route)
             playback = re.fullmatch(r"playback/([a-f0-9]{24})/(\d{1,5})", route)
             visited = re.fullmatch(r"(visited/[a-f0-9]{24})", route)
-            if week or theme or theme_setting or sidebar or playback or visited:
+            if week or theme or theme_setting or study_setting or sidebar or playback or visited:
                 if week:
                     key, value = "week", week[1]
                 elif theme:
                     key, value = "theme", theme[1]
                 elif theme_setting:
                     key, value = "theme/" + theme_setting[1], theme_setting[2]
+                elif study_setting:
+                    key, value = "study/" + study_setting[1], study_setting[2]
                 elif sidebar:
                     key, value = "sidebar", sidebar[1]
                 elif playback:

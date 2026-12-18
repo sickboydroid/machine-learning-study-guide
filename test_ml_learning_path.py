@@ -106,7 +106,7 @@ class CatalogTests(unittest.TestCase):
         with TemporaryDirectory() as state, patch.dict(os.environ, XDG_STATE_HOME=state):
             self.assertEqual(self.library.resume_state(),
                              {"week": None, "item": None, "scroll": None, "theme": guide.DEFAULT_THEME,
-                              "themeSettings": guide.THEME_SETTINGS_DEFAULTS, "sidebarWidth": None, "videos": {},
+                              "themeSettings": guide.THEME_SETTINGS_DEFAULTS, "studySettings": guide.STUDY_SETTINGS_DEFAULTS, "sidebarWidth": None, "videos": {},
                               "visited": []})
             previous_id = next(iter(self.library.legacy_visit_keys))
             with guide.legacy.progress_store() as db:
@@ -125,7 +125,7 @@ class CatalogTests(unittest.TestCase):
             restarted = guide.Library(CATALOG_ROOT)
             self.assertEqual(restarted.resume_state(),
                              {"week": week, "item": step, "scroll": 419, "theme": guide.DEFAULT_THEME,
-                              "themeSettings": guide.THEME_SETTINGS_DEFAULTS,
+                              "themeSettings": guide.THEME_SETTINGS_DEFAULTS, "studySettings": guide.STUDY_SETTINGS_DEFAULTS,
                               "sidebarWidth": None, "videos": {video_key: 37},
                               "visited": [video_key]})
             restarted.remember(video_key, "0")
@@ -312,7 +312,7 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(self.request("position/dl-1/w2/known/412", "POST", root)[0], 200)
         self.assertEqual(json.loads(self.request("library")[2])["resume"],
                          {"week": "dl-1/w2", "item": "known", "scroll": 412, "theme": guide.DEFAULT_THEME,
-                          "themeSettings": guide.THEME_SETTINGS_DEFAULTS, "sidebarWidth": None, "videos": {key: 32},
+                          "themeSettings": guide.THEME_SETTINGS_DEFAULTS, "studySettings": guide.STUDY_SETTINGS_DEFAULTS, "sidebarWidth": None, "videos": {key: 32},
                           "visited": [key]})
 
     def test_offline_coverage_reports_missing_materials(self):
@@ -639,6 +639,66 @@ class HTTPTests(unittest.TestCase):
         for theme in ("eclipse", "dark", "eclipse"):
             self.assertEqual(self.request(f"theme/{theme}", "POST", origin)[0], 200)
             self.assertEqual(json.loads(self.request("library")[2])["resume"]["themeSettings"], expected)
+
+    def test_study_settings_are_opt_in_and_persist(self):
+        origin = {"Origin": self.origin}
+        resume = lambda: json.loads(self.request("library")[2])["resume"]["studySettings"]
+        self.assertEqual(resume(), {"lab-tasks": False, "hide-completed": False})
+        self.assertEqual(self.request("study-setting/lab-tasks/1", "POST")[0], 403)
+        for setting in ("lab-tasks", "hide-completed"):
+            self.assertEqual(self.request(f"study-setting/{setting}/1", "POST", origin)[0], 200)
+        self.assertEqual(resume(), {"lab-tasks": True, "hide-completed": True})
+        self.assertEqual(guide.Library(self.root).resume_state()["studySettings"], resume())
+        self.assertEqual(self.request("study-setting/lab-tasks/0", "POST", origin)[0], 200)
+        self.assertEqual(resume(), {"lab-tasks": False, "hide-completed": True})
+        self.assertEqual(self.request("study-setting/unknown/1", "POST", origin)[0], 404)
+
+    def test_backups_transfer_history_and_preferences_without_absolute_paths(self):
+        origin = {"Origin": self.origin, "Content-Type": "application/json"}
+        self.library.set_completed("known", True)
+        with guide.resume_store() as db:
+            db.execute("UPDATE completion_days SET study_day = '2020-01-02' WHERE item_id = 'stored-id'")
+            db.execute("INSERT INTO recent_visits VALUES (?, ?)", (str(self.root / guide.ML_DIR), "legacy-visit"))
+        self.library.remember("theme", "dark")
+        self.library.remember("study/lab-tasks", "1")
+        status, _, body = self.request("backup")
+        self.assertEqual(status, 200)
+        backup = json.loads(body)
+        self.assertNotIn(str(self.root), body.decode())
+        self.assertEqual(backup["completed"], [{"course": "", "item": "stored-id", "day": "2020-01-02"}])
+        self.assertEqual(backup["recentVisits"], ["legacy-visit"])
+        self.assertEqual(self.request("backup", "POST", body=body)[0], 403)
+
+        # A fresh installation with an existing completion and different preferences.
+        other_root = self.root / "other-library"
+        other = guide.Library(other_root)
+        other.keys.update(known=(str(other_root), "stored-id"), local=(str(other_root), "local-id"))
+        other.set_completed("local", True)
+        other.remember("study/hide-completed", "1")
+        with local_server(other) as (host, other_origin):
+            def post(payload):
+                conn = HTTPConnection(host, timeout=4)
+                try:
+                    conn.request("POST", "/test/backup", body=json.dumps(payload),
+                                 headers={**origin, "Origin": other_origin})
+                    result = conn.getresponse()
+                    result.read()
+                    return result.status
+                finally:
+                    conn.close()
+            broken = {**backup, "resume": {"study/lab-tasks": "2"}}
+            self.assertEqual(post(broken), 400)
+            self.assertEqual(other.completed(), ["local"])
+            self.assertEqual(post(backup), 200)
+            self.assertEqual(post(backup), 200)
+        self.assertEqual(set(other.completed()), {"known", "local"})
+        self.assertEqual(other.resume_state()["theme"], "dark")
+        self.assertEqual(other.resume_state()["studySettings"], {"lab-tasks": True, "hide-completed": False})
+        with guide.resume_store() as db:
+            self.assertEqual(db.execute("SELECT study_day FROM completion_days WHERE course_root = ? AND item_id = ?",
+                                        (str(other_root), "stored-id")).fetchone(), ("2020-01-02",))
+            self.assertIsNotNone(db.execute("SELECT 1 FROM recent_visits WHERE course_root = ? AND item_id = ?",
+                                            (str(other_root / guide.ML_DIR), "legacy-visit")).fetchone())
 
     def test_legacy_theme_preferences_map_to_their_replacements(self):
         origin = {"Origin": self.origin}

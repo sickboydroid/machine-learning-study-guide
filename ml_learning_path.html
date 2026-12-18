@@ -7,6 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="assets/guide-icon.svg">
 <link rel="stylesheet" href="assets/plyr/plyr.css">
 <link rel="stylesheet" href="assets/guide.css">
+<link rel="stylesheet" href="assets/settings.css">
 </head>
 <body>
 <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -51,37 +52,8 @@
     <button class="toolbar-button" id="search-toggle" type="button" aria-label="Search courses" title="Search courses (/)" aria-controls="global-search" aria-expanded="false">
       <svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg><span>Search</span><kbd>/</kbd>
     </button>
-    <details class="theme-control" id="theme-control">
-      <summary class="toolbar-button" aria-label="Change theme" title="Change theme">
-        <svg class="icon" aria-hidden="true"><use href="#icon-theme"/></svg><span id="theme-label">Eclipse</span>
-        <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-      </summary>
-      <div class="theme-panel" role="group" aria-label="Appearance">
-        <button type="button" data-theme-choice="system" aria-pressed="false">System</button>
-        <fieldset>
-          <legend>Live 3D</legend>
-          <button type="button" data-theme-choice="eclipse" aria-pressed="true">Eclipse</button>
-        </fieldset>
-        <fieldset>
-          <legend>Light</legend>
-          <button type="button" data-theme-choice="light" aria-pressed="false">Alpine</button>
-          <button type="button" data-theme-choice="sepia" aria-pressed="false">Paperback</button>
-        </fieldset>
-        <fieldset>
-          <legend>Dark</legend>
-          <button type="button" data-theme-choice="dark" aria-pressed="false">Terminal</button>
-          <button type="button" data-theme-choice="aubergine" aria-pressed="false">Ultraviolet</button>
-        </fieldset>
-        <div class="sensory" id="live-theme-settings" role="group" aria-label="Live theme settings" hidden>
-          <label><input type="checkbox" id="motion"> Motion</label>
-          <label><input type="checkbox" id="ambient"> Ambient sound</label>
-          <label class="volume">Volume <input type="range" id="volume" min="0" max="100" value="35"></label>
-          <label><input type="checkbox" id="chimes" checked> Completion chimes</label>
-        </div>
-      </div>
-    </details>
-    <button type="button" class="toolbar-button" id="data-toggle" aria-label="Data and server" title="Data and server" aria-haspopup="dialog" aria-controls="data-dialog">
-      <svg class="icon" aria-hidden="true"><use href="#icon-server"/></svg><span>Server</span>
+    <button type="button" class="toolbar-button" id="settings-toggle" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 3-.6 2.3-2 .9-2.1-.9-2 3.4 1.7 1.5v2.4l-1.7 1.5 2 3.4 2.1-.9 2 .9.6 2.3h4l.6-2.3 2-.9 2.1.9 2-3.4-1.7-1.5v-2.4l1.7-1.5-2-3.4-2.1.9-2-.9L14 3Z"/><circle cx="12" cy="11.5" r="3"/></svg><span>Settings</span>
     </button>
     <button type="button" class="toolbar-button" id="about-toggle" aria-label="About MLP and source code" title="About MLP and source code" aria-haspopup="dialog">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.5"/></svg>
@@ -150,25 +122,76 @@
     </div>
   </section>
 </dialog>
-<dialog id="data-dialog" aria-labelledby="data-title">
-  <div class="dialog-head">
-    <h2 id="data-title">Data &amp; server</h2>
-    <form method="dialog"><button autofocus>Close</button></form>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <div class="dialog-head settings-head">
+    <h2 id="settings-title">Settings</h2>
+    <form method="dialog"><button id="settings-close" autofocus>Close</button></form>
   </div>
-  <div class="data-body">
-    <section id="local-server" aria-label="Local server">
-      <p id="server-state" role="status">Server running on this computer.</p>
-      <button id="stop-server" type="button">Stop server</button>
-    </section>
-    <section class="topic" aria-labelledby="coverage-title">
-      <h3 id="coverage-title">Offline course library</h3>
-      <div id="course-coverage"></div>
-    </section>
-    <details class="assets" id="storage-locations">
-      <summary>Storage locations</summary>
-      <div id="storage-entries"></div>
-    </details>
-    <p id="data-error" class="dialog-error" role="alert"></p>
+  <p id="settings-status" class="dialog-error settings-status" role="alert"></p>
+  <div class="settings-layout">
+    <nav class="settings-tabs" aria-label="Settings categories" role="tablist">
+      <button type="button" role="tab" id="tab-study" aria-controls="settings-study" aria-selected="true"><svg class="icon" aria-hidden="true"><use href="#icon-map"/></svg>Study</button>
+      <button type="button" role="tab" id="tab-appearance" aria-controls="settings-appearance" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#icon-theme"/></svg>Appearance</button>
+      <button type="button" role="tab" id="tab-data" aria-controls="settings-data" aria-selected="false" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#icon-server"/></svg>Data &amp; server</button>
+    </nav>
+    <div class="settings-body">
+      <section id="settings-study" role="tabpanel" aria-labelledby="tab-study">
+        <h3>Study preferences</h3>
+        <p class="settings-intro">Choose what appears in your lessons.</p>
+        <div class="settings-card">
+          <label class="setting-row" for="lab-tasks">
+            <span><strong>Standalone lab tasks</strong><small>Show a Tasks button beside supported labs and assignments. Open a worksheet with instructions and diagrams to work through on your own.</small></span>
+            <input class="setting-switch" type="checkbox" id="lab-tasks" role="switch">
+          </label>
+          <label class="setting-row" for="hide-completed">
+            <span><strong>Hide completed activities</strong><small>Keep finished activities collapsed in lessons so you can focus on the remaining work. You can also change this from each lesson.</small></span>
+            <input class="setting-switch" type="checkbox" id="hide-completed" role="switch">
+          </label>
+          <label class="setting-row" for="chimes">
+            <span><strong>Completion chimes</strong><small>Play a short sound when you mark an activity complete.</small></span>
+            <input class="setting-switch" type="checkbox" id="chimes" role="switch" checked>
+          </label>
+        </div>
+      </section>
+      <section id="settings-appearance" role="tabpanel" aria-labelledby="tab-appearance" hidden>
+        <h3>Appearance</h3>
+        <p class="settings-intro">Choose a theme for the entire guide.</p>
+        <div class="theme-options" role="group" aria-label="Theme">
+          <button type="button" data-theme-choice="eclipse" aria-pressed="true"><span class="theme-sample"></span><span><strong>Eclipse</strong><small>Animated cosmic scene</small></span></button>
+          <button type="button" data-theme-choice="system" aria-pressed="false"><span class="theme-sample"></span><span><strong>System</strong><small>Follow device appearance</small></span></button>
+          <button type="button" data-theme-choice="light" aria-pressed="false"><span class="theme-sample"></span><span><strong>Alpine</strong><small>Fresh light palette</small></span></button>
+          <button type="button" data-theme-choice="sepia" aria-pressed="false"><span class="theme-sample"></span><span><strong>Paperback</strong><small>Warm paper tones</small></span></button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false"><span class="theme-sample"></span><span><strong>Terminal</strong><small>Dark and understated</small></span></button>
+          <button type="button" data-theme-choice="aubergine" aria-pressed="false"><span class="theme-sample"></span><span><strong>Ultraviolet</strong><small>Deep violet palette</small></span></button>
+        </div>
+        <div id="live-theme-settings" hidden>
+          <h4>Eclipse environment</h4>
+          <div class="settings-card">
+            <label class="setting-row" for="motion"><span><strong>Scene motion</strong><small>Animate the live background and cosmic events. Pause to reduce motion and GPU usage.</small></span><input class="setting-switch" type="checkbox" id="motion" role="switch"></label>
+            <label class="setting-row" for="ambient"><span><strong>Ambient sound</strong><small>Play atmospheric audio while the Eclipse scene is visible.</small></span><input class="setting-switch" type="checkbox" id="ambient" role="switch"></label>
+            <label class="setting-row" for="volume"><span><strong>Ambient volume</strong><small>Adjust the scene's audio level.</small></span><span class="settings-volume"><input type="range" id="volume" min="0" max="100" value="35"><output id="volume-value" for="volume">35%</output></span></label>
+          </div>
+        </div>
+      </section>
+      <section id="settings-data" role="tabpanel" aria-labelledby="tab-data" hidden>
+        <h3>Data &amp; server</h3>
+        <p class="settings-intro">Manage your local study data and offline library.</p>
+        <div class="settings-card">
+          <div class="setting-row"><span><strong>Export study data</strong><small>Download a JSON backup of completions, streak history, visits, saved positions and preferences.</small></span><button id="export-data" type="button">Export</button></div>
+          <div class="setting-row"><span><strong>Import study data</strong><small>Merge progress and visits from an MLP backup. Its preferences and saved positions take precedence. Course files are kept separately.</small></span><button id="import-data" type="button">Import</button><input type="file" id="backup-file" accept=".json,application/json" hidden></div>
+          <div id="import-preview" class="backup-preview" hidden><p id="import-filename"></p><div><button id="cancel-import" type="button">Cancel</button><button id="confirm-import" type="button">Import backup</button></div></div>
+          <p class="settings-feedback" id="backup-feedback" role="status"></p>
+        </div>
+        <h4>Local server</h4>
+        <div class="settings-card"><div class="setting-row"><span><strong>Server status</strong><small id="server-state" role="status">Server running on this computer.</small></span><button id="stop-server" type="button">Stop server</button></div></div>
+        <h4>Offline course library</h4>
+        <div id="course-coverage" class="settings-card"></div>
+        <details class="assets" id="storage-locations">
+          <summary>Storage locations</summary><div id="storage-entries"></div>
+        </details>
+        <p id="data-error" class="dialog-error" role="alert"></p>
+      </section>
+    </div>
   </div>
 </dialog>
 <dialog id="app-chooser" aria-labelledby="chooser-title" aria-describedby="chooser-file">
@@ -216,6 +239,7 @@
 <script src="assets/markdown-viewer.js"></script>
 <script src="assets/completion-chart.js"></script>
 <script src="assets/sky.js"></script>
+<script src="assets/settings.js"></script>
 <script src="assets/guide.js"></script>
 </body>
 </html>

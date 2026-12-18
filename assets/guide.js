@@ -8,13 +8,8 @@ const mobileView = matchMedia('(max-width: 650px)');
 const search = byId('search');
 const searchForm = byId('global-search');
 const searchToggle = byId('search-toggle');
-const themeControl = byId('theme-control');
-const themeChoices = [...(themeControl?.querySelectorAll('[data-theme-choice]') || [])];
-const liveThemeSettings = themeControl?.querySelector('.sensory');
-const oldThemePicker = byId('theme-picker');
 const sidebarResize = byId('sidebar-resize');
 const layout = document.querySelector('.layout');
-const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const searchCourse = byId('search-course');
 const searchUnit = byId('search-unit');
 const searchCompletion = byId('search-completion');
@@ -26,7 +21,6 @@ const previewDialog = byId('markdown-viewer');
 const previewMarkdown = createMarkdownViewer(previewDialog, request);
 const playerComplete = byId('player-complete');
 const chooser = byId('app-chooser');
-const dataDialog = byId('data-dialog');
 const about = byId('about');
 byId('about-toggle')?.addEventListener('click', () => about.showModal());
 const kinds = {Video:['▶','Lecture'], Notebook:['◇','Lab'], Quiz:['?','Quiz'],
@@ -52,9 +46,6 @@ const courseBlocks = new Map();
 const programBlocks = new Map();
 const lastWeekByCourse = new Map();
 const studySteps = new Map();
-const defaultTheme = document.documentElement.dataset.theme || 'eclipse';
-let theme = defaultTheme;
-let themeSave = Promise.resolve();
 let activeWeek;
 let activeItem;
 let activeScroll;
@@ -69,10 +60,11 @@ let exerciseIndex;
 let completed = new Set();
 let canSave = false;
 let serverStopped = false;
+let importingData = false;
+const pendingWrites = new Set();
 let viewGeneration = 0;
 let noticeTimer;
 let chooserRequest;
-let coverageRequest;
 let searchTimer;
 let celebrationTimer;
 let audio;
@@ -149,24 +141,10 @@ async function whileOpening(control, open) {
 }
 
 function showSearch(open, focus = true) {
-  if (open && themeControl) themeControl.open = false;
   searchForm.hidden = !open;
   searchToggle.setAttribute('aria-expanded', String(open));
   if (!open) byId('search-filters').open = false;
   if (focus) (open ? search : searchToggle).focus({preventScroll:true});
-}
-
-function applyTheme(preference = theme) {
-  const choice = themeChoices.find(button => button.dataset.themeChoice === preference) ||
-    themeChoices.find(button => button.dataset.themeChoice === defaultTheme);
-  theme = choice?.dataset.themeChoice || preference || defaultTheme;
-  if (choice) byId('theme-label').textContent = choice.textContent;
-  if (oldThemePicker) oldThemePicker.value = theme;
-  for (const button of themeChoices) button.setAttribute('aria-pressed', String(button === choice));
-  document.documentElement.dataset.theme = theme === 'system' ? (systemDark.matches ? 'dark' : 'light') : theme;
-  if (liveThemeSettings) liveThemeSettings.hidden = theme !== 'eclipse';
-  universe?.select(theme === 'eclipse');
-  syncAmbience?.();
 }
 
 function sidebarLimit() {
@@ -243,10 +221,16 @@ function note(message, error = false) {
 
 async function request(path, options = {}) {
   if (serverStopped) throw new Error('MLP is stopped. Start it again from your terminal or launcher.');
-  const response = await fetch(path, options);
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(payload.message || 'The local guide could not complete this request.');
-  return payload;
+  const responsePromise = fetch(path, options);
+  if (options.method === 'POST') pendingWrites.add(responsePromise);
+  try {
+    const response = await responsePromise;
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.message || 'The local guide could not complete this request.');
+    return payload;
+  } finally {
+    pendingWrites.delete(responsePromise);
+  }
 }
 
 async function openLocal(path) {
@@ -857,7 +841,7 @@ function moveStudyPane(scroll) {
 }
 
 function saveStudyPosition(week = activeWeek, item = activeItem, scroll = studyScroll()) {
-  if (!week || !canSave || serverStopped) return;
+  if (!week || !canSave || serverStopped || importingData) return;
   if (studyView && week === activeWeek) activeScroll = scroll;
   const position = week.id + '/' + (item || '-') + '/' + (scroll ?? '-');
   if (position === lastSavedPosition) return;
@@ -1046,9 +1030,7 @@ function renderWeek(week, focusItem) {
     caption.append(tally, el('span', 'Up next', 'next-key'));
     meter.append(caption, progress, rail);
     const toggle = button('Hide completed', () => {
-      hideCompleted = !hideCompleted;
-      delete tools.dataset.showItem;
-      updateWeekProgress();
+      settings.setStudySetting('hide-completed', !hideCompleted);
     });
     toggle.setAttribute('aria-controls', list.id);
     const jump = anchor('Continue ↓', '#' + week.id);
@@ -1239,83 +1221,29 @@ async function renderProgress() {
   await refreshHeaderActivity();
 }
 
-function renderStorageLocations(storage) {
-  const entries = byId('storage-entries');
-  for (const [key, label] of [['progress','Progress and study history'], ['courses','Course folders'],
-    ['runtime','Temporary server files']]) {
-    if (!storage[key]) continue;
-    const row = el('div', undefined, 'row');
-    const value = el('div');
-    value.append(el('span', label, 'title'), el('code', storage[key], 'asset-path'));
-    const open = button('Open folder', event => whileOpening(event.currentTarget, async () => {
-      const error = byId('data-error');
-      error.textContent = '';
-      try {
-        await request('storage/' + key + '/open', {method:'POST'});
-      } catch (failure) {
-        error.textContent = failure.message;
-      }
-    }));
-    open.setAttribute('aria-label', 'Open folder for ' + label);
-    row.append(value, open);
-    entries.append(row);
-  }
-}
-
-async function openDataDialog() {
-  if (dataDialog.open) return;
-  byId('data-error').textContent = '';
-  dataDialog.showModal();
-  if (serverStopped) return;
-
-  coverageRequest?.abort();
-  const controller = new AbortController();
-  coverageRequest = controller;
-  const list = byId('course-coverage');
-  const loading = el('p', 'Checking course coverage…', 'row coverage-loading');
-  loading.setAttribute('role', 'status');
-  list.replaceChildren(loading);
-  try {
-    const coverage = await request('coverage', {signal:controller.signal});
-    if (controller.signal.aborted) return;
-    for (const course of coverage) {
-      const row = el('div', undefined, 'row coverage-row');
-      const details = el('div');
-      details.append(el('span', programTitles[course.key], 'title'),
-        el('small', course.videos + '/' + course.videoTarget + ' lectures · ' +
-           course.notebooks + '/' + course.notebookTarget + ' notebooks'));
-      row.append(details, el('span', course.ready ? 'Ready offline' : 'Materials missing',
-                            'coverage-status ' + (course.ready ? 'ready' : 'partial')));
-      list.append(row);
+const settings = createGuideSettings({request, el, button, whileOpening, programTitles, universe, syncAmbience, note,
+  onHideCompleted(value) {
+    hideCompleted = value;
+    const tools = byId('week-progress');
+    if (tools) delete tools.dataset.showItem;
+    updateWeekProgress();
+  },
+  onStop() { serverStopped = true; },
+  async flushWrites(forImport = false) {
+    saveVisiblePosition();
+    if (forImport) {
+      importingData = true;
+      clearTimeout(positionTimer);
     }
-    loading.remove();
-    if (coverage.some(course => !course.ready)) {
-      list.append(el('p', 'Reopen the guide after importing course materials to refresh the lecture catalog.', 'row file-source'));
-    }
-  } catch (error) {
-    if (!controller.signal.aborted) loading.textContent = error.message;
-  }
-}
-
-byId('data-toggle').addEventListener('click', openDataDialog);
-dataDialog.addEventListener('close', () => {
-  if (!dataDialog.open) coverageRequest?.abort();
-});
-byId('stop-server').addEventListener('click', async event => {
-  const stop = event.currentTarget;
-  stop.disabled = true;
-  byId('data-error').textContent = '';
-  try {
-    await request('shutdown', {method:'POST'});
-    serverStopped = true;
-    coverageRequest?.abort();
-    byId('server-state').textContent = 'Server stopped. Start MLP again from your terminal or launcher.';
-    const loading = byId('course-coverage').querySelector('.coverage-loading');
-    if (loading) loading.textContent = 'Start the guide to check course coverage.';
-    for (const button of byId('storage-entries').querySelectorAll('button')) button.disabled = true;
-  } catch (error) {
-    byId('data-error').textContent = error.message;
-    stop.disabled = false;
+    await sidebarSave;
+    await Promise.allSettled([...pendingWrites]);
+  },
+  finishImport(success) {
+    if (success) {
+      // Read the imported positions, preferences, and progress from the server.
+      history.replaceState(null, '', location.pathname + location.search);
+      location.reload();
+    } else importingData = false;
   }
 });
 
@@ -1458,7 +1386,7 @@ async function render({move = false, preserveMobile = false, resume} = {}) {
   }
   if (hash === 'server') {
     history.replaceState(null, '', '#map');
-    openDataDialog();
+    settings.open('data');
   }
 }
 
@@ -1570,7 +1498,7 @@ function navigate(hash, {preserveMobile = false} = {}) {
 
 // Dismiss transient controls without interfering with clicks inside their panels.
 function closeMenus(inside) {
-  for (const menu of document.querySelectorAll('.file-actions[open], #theme-control[open], #search-filters[open]')) {
+  for (const menu of document.querySelectorAll('.file-actions[open], #search-filters[open]')) {
     if (!menu.contains(inside)) menu.open = false;
   }
 }
@@ -1592,7 +1520,6 @@ document.addEventListener('toggle', event => {
 
 document.addEventListener('click', event => {
   if (!searchForm.hidden && !event.target.closest('#global-search, #search-toggle')) showSearch(false, false);
-  if (themeControl?.open && !themeControl.contains(event.target)) themeControl.open = false;
   const link = event.target.closest('a[data-route]');
   if (!link || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
@@ -1602,35 +1529,6 @@ document.addEventListener('click', event => {
   navigate(link.hash);
 });
 searchToggle.addEventListener('click', () => showSearch(searchForm.hidden));
-function saveThemePreference(path) {
-  if (!canSave) return;
-  themeSave = themeSave.then(() => request(path, {method:'POST', keepalive:true}))
-    .catch(error => note(error.message, true));
-}
-
-function changeTheme(preference) {
-  applyTheme(preference);
-  saveThemePreference('theme/' + preference);
-}
-liveThemeSettings?.addEventListener('change', event => {
-  const input = event.target;
-  const value = input.type === 'checkbox' ? Number(input.checked) : input.value;
-  saveThemePreference('theme-setting/' + input.id + '/' + value);
-});
-for (const choice of themeChoices) {
-  choice.addEventListener('click', () => {
-    changeTheme(choice.dataset.themeChoice);
-    themeControl.open = false;
-    themeControl.querySelector('summary').focus({preventScroll:true});
-  });
-}
-oldThemePicker?.addEventListener('change', () => changeTheme(oldThemePicker.value));
-themeControl?.addEventListener('toggle', () => {
-  if (themeControl.open) showSearch(false, false);
-});
-systemDark.addEventListener('change', () => {
-  if (theme === 'system') applyTheme();
-});
 byId('toggle').addEventListener('click', () => {
   byId('toggle').setAttribute('aria-expanded', nav.classList.toggle('expanded'));
 });
@@ -1661,10 +1559,6 @@ document.addEventListener('keydown', event => {
     menu.querySelector('summary').focus({preventScroll:true});
     return;
   }
-  if (event.key === 'Escape' && themeControl?.open) {
-    themeControl.open = false;
-    themeControl.querySelector('summary').focus({preventScroll:true});
-  }
   if (event.key === 'Escape' && !searchForm.hidden) {
     if (byId('search-filters').open) byId('search-filters').open = false;
     else showSearch(false);
@@ -1693,23 +1587,14 @@ if (location.protocol === 'file:') {
   search.closest('.searchbar').hidden = true;
   document.querySelector('.guide-nav').hidden = true;
   if (sidebarResize) sidebarResize.hidden = true;
-  if (themeControl) themeControl.closest('.header-tools').hidden = true;
+  document.querySelector('.header-tools').hidden = true;
   document.querySelector('.layout').classList.add('static-file');
   byId('toggle').hidden = true;
   nav.hidden = true;
 } else request('library').then(async data => {
-  renderStorageLocations(data.storage);
   canSave = Array.isArray(data.completed);
   completed = new Set(data.completed || []);
-  const settings = data.resume.themeSettings;
-  if (settings) {
-    byId('ambient').checked = settings.ambient;
-    byId('volume').value = settings.volume;
-    byId('volume').dispatchEvent(new Event('input'));
-    byId('chimes').checked = settings.chimes;
-    if (settings.motion !== null) universe?.restoreMotion(settings.motion);
-  }
-  applyTheme(data.resume.theme);
+  settings.initialize(data.resume, data.storage, canSave);
   if (data.resume.sidebarWidth) layout.style.setProperty('--sidebar-width', data.resume.sidebarWidth + 'px');
   syncSidebarRange();
   buildNav(data);
@@ -1736,6 +1621,4 @@ if (location.protocol === 'file:') {
   window.addEventListener('focus', refreshHeaderActivity);
 }).catch(error => {
   content.textContent = error.message;
-}).finally(() => {
-  if (oldThemePicker) oldThemePicker.disabled = false;
 });
